@@ -4,6 +4,7 @@ daemon.log
 daemon.pid
 theme_config.json
 silent-start.vbs
+launcher_splash.ts
 TAWA_MOD_NOTES.md
 
 # Private user media uploads (keep only the sample task-completion voice)

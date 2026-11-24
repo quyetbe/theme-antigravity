@@ -24,8 +24,11 @@
   const STORAGE_AVATAR_SIZE = 'agy_avatar_size_v3';
   const STORAGE_AVATAR_RADIUS = 'agy_avatar_radius_v3';
   const STORAGE_BOOT_INTRO = 'agy_boot_intro_v3';
+  const STORAGE_BOOT_STYLE = 'agy_boot_style_v3';
   const STORAGE_SKETCH_REVEAL = 'agy_sketch_reveal_v3';
   const STORAGE_TAWA_GREETING = 'agy_tawa_greeting_v3';
+  const STORAGE_RGB_BORDER = 'agy_rgb_border_v3';
+  const STORAGE_RGB_SCREEN = 'agy_rgb_screen_v3';
   const GREETING_RX = /^(?:Hey\s+[^,]{1,40},\s+what\s+should\s+we\s+build\s+today\??|Good\s+to\s+see\s+you,\s+[^.]{1,40}\.\s+What'?s\s+next\??|What\s+(?:should|are)\s+we\s+build(?:ing)?\s+today\??|Welcome\s+back[,.!\s]+[^.!?]{0,40}(?:[.!?]\s*(?:Where\s+should\s+we\s+pick\s+up|What'?s\s+next|What\s+should\s+we\s+build)[^.!?]{0,40}[.!?]?)?|Where\s+should\s+we\s+pick\s+up\??|Ready\s+(?:to\s+build|when\s+you\s+are)[,.!\s]*.*)$/i;
   const DEFAULT_CUSTOM_GREETINGS = [];
 
@@ -33,20 +36,20 @@
 
   const INPUT_STYLES = {
     'sync': {
-      label: 'Synced Ornament Frame',
-      desc: 'Follows the active theme borders & decorative SVG ornament'
+      label: 'Khung đồng bộ họa tiết',
+      desc: 'Tự đồng bộ viền và họa tiết SVG theo giao diện đang chọn'
     },
     'double_gold': {
-      label: 'Amber Gold Double Border',
-      desc: 'Warm metallic double border with corner filigree'
+      label: 'Viền đôi vàng hổ phách',
+      desc: 'Viền kép ánh kim ấm áp kết hợp hoa văn góc'
     },
     'glass': {
-      label: 'Translucent Crystal Glass',
-      desc: 'Lets more of your background artwork shine through'
+      label: 'Kính pha lê trong suốt',
+      desc: 'Để lộ nhiều hơn hình nền phía sau khung nhập'
     },
     'minimal': {
-      label: 'Minimal Clean',
-      desc: 'Sleek subtle border without top decorative stickers'
+      label: 'Tối giản tinh gọn',
+      desc: 'Viền thanh mảnh gọn gàng, không gắn nhãn dán trang trí'
     }
   };
 
@@ -80,7 +83,7 @@
     return Boolean(ka && kb && ka === kb);
   }
 
-  function deriveMediaName(urlOrName, fallback = 'Custom Media') {
+  function deriveMediaName(urlOrName, fallback = 'Tệp tùy chỉnh') {
     if (!urlOrName) return fallback;
     const s = String(urlOrName).trim();
     if (!s) return fallback;
@@ -128,7 +131,7 @@
         initListKey: 'savedVideos',
         activeStorageKey: STORAGE_CUSTOM_VIDEO,
         activeInitKey: 'customVideo',
-        fallbackLabel: 'Custom Video'
+        fallbackLabel: 'Video tùy chỉnh'
       };
     }
     if (kind === 'audio') {
@@ -138,7 +141,7 @@
         initListKey: 'taskVoices',
         activeStorageKey: '',
         activeInitKey: '',
-        fallbackLabel: 'Task Voice'
+        fallbackLabel: 'Âm thanh tác vụ'
       };
     }
     return {
@@ -147,7 +150,7 @@
       initListKey: 'savedImages',
       activeStorageKey: STORAGE_CUSTOM_WP,
       activeInitKey: 'customWp',
-      fallbackLabel: 'Custom Image'
+      fallbackLabel: 'Ảnh tùy chỉnh'
     };
   }
 
@@ -311,18 +314,26 @@
     const bootIntro = localStorage.getItem(STORAGE_BOOT_INTRO) !== null
       ? localStorage.getItem(STORAGE_BOOT_INTRO) !== 'false'
       : (init.bootIntro !== undefined ? init.bootIntro : true);
+    const rawBootStyle = localStorage.getItem(STORAGE_BOOT_STYLE) || init.bootStyle || 'line';
+    const bootStyle = (rawBootStyle === 'hud' || rawBootStyle === 'line') ? rawBootStyle : 'line';
     const sketchReveal = localStorage.getItem(STORAGE_SKETCH_REVEAL) !== null
       ? localStorage.getItem(STORAGE_SKETCH_REVEAL) !== 'false'
       : (init.sketchReveal !== undefined ? init.sketchReveal : true);
     const tawaGreeting = localStorage.getItem(STORAGE_TAWA_GREETING) !== null
       ? localStorage.getItem(STORAGE_TAWA_GREETING) !== 'false'
       : (init.tawaGreeting !== undefined ? init.tawaGreeting : true);
+    const rgbBorder = localStorage.getItem(STORAGE_RGB_BORDER) !== null
+      ? localStorage.getItem(STORAGE_RGB_BORDER) !== 'false'
+      : (init.rgbBorder !== undefined ? init.rgbBorder : true);
+    const rgbScreen = localStorage.getItem(STORAGE_RGB_SCREEN) !== null
+      ? localStorage.getItem(STORAGE_RGB_SCREEN) !== 'false'
+      : (init.rgbScreen !== undefined ? init.rgbScreen : true);
     return {
       themeName, bubbleName, inputStyle, dimming, wpEnabled, wpMode,
       customWp, customVideo, savedImages, savedVideos,
       taskVoices, taskVoiceEnabled, taskVoiceVol, customGreetings,
       userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
-      bootIntro, sketchReveal, tawaGreeting
+      bootIntro, bootStyle, sketchReveal, tawaGreeting, rgbBorder, rgbScreen
     };
   }
 
@@ -904,7 +915,15 @@
     }));
   }
 
+  function clearPendingRevealWait() {
+    if (typeof window.__AGY_REVEAL_WAIT_CLEANUP__ === 'function') {
+      try { window.__AGY_REVEAL_WAIT_CLEANUP__(); } catch (e) {}
+      window.__AGY_REVEAL_WAIT_CLEANUP__ = null;
+    }
+  }
+
   function clearRevealRaf() {
+    clearPendingRevealWait();
     if (window.__AGY_REVEAL_RAF__) {
       cancelAnimationFrame(window.__AGY_REVEAL_RAF__);
       window.__AGY_REVEAL_RAF__ = null;
@@ -969,10 +988,16 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Pick live frame or static image for contour extraction with exact cover-crop matching
-    const activeMedia = (isVideoMode && videoEl && videoEl.readyState >= 2)
-      ? videoEl
-      : (imgEl && imgEl.complete && imgEl.naturalWidth > 0 ? imgEl : null);
+    // Pick live frame or static image for contour extraction with exact cover-crop matching.
+    // Never fall back to static preset imgEl while in video mode.
+    const activeMedia = isVideoMode
+      ? ((videoEl && videoEl.readyState >= 2 && videoEl.videoWidth > 0) ? videoEl : null)
+      : ((imgEl && imgEl.complete && imgEl.naturalWidth > 0) ? imgEl : null);
+    if (isVideoMode && videoEl && videoEl.readyState >= 2) {
+      videoEl.style.opacity = '1';
+      const scrimEl = document.getElementById('agy-live-scrim');
+      if (scrimEl) scrimEl.style.opacity = '1';
+    }
     const objPos = activeMedia ? (getComputedStyle(activeMedia).objectPosition || '50% 50%') : '50% 50%';
     let strokes = activeMedia ? extractStrokesJS(activeMedia, rect.width || window.innerWidth, rect.height || window.innerHeight, objPos, 1380) : extractStrokesJS({});
     const seeds = createBloomSeeds();
@@ -1162,6 +1187,7 @@
         applyTheme();
       }
     }
+    clearPendingRevealWait();
     const st = getState();
     const shouldInstant = allowInstant || !st.sketchReveal;
     if (shouldInstant) {
@@ -1169,29 +1195,74 @@
       triggerSketchBloomReveal(true);
       return;
     }
+    const layer = document.getElementById('agy-live-bg-layer');
     const vidEl = document.getElementById('agy-live-bg-video');
     const imgEl = document.getElementById('agy-live-bg-img');
     const isVideoMode = st.wpMode === 'video' && Boolean(vidEl && vidEl.getAttribute('data-src'));
-    if (isVideoMode && vidEl && vidEl.readyState < 2) {
+    if (isVideoMode && vidEl && (vidEl.readyState < 2 || vidEl.videoWidth === 0)) {
+      if (layer) {
+        layer.classList.remove('agy-bg-hidden');
+        layer.style.background = '#06080e';
+      }
       let fired = false;
-      const fire = () => {
+      let timerId = null;
+      const cleanup = () => {
+        if (timerId) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+        vidEl.removeEventListener('loadeddata', onFrameReady);
+        vidEl.removeEventListener('canplay', onFrameReady);
+      };
+      const onFrameReady = () => {
         if (fired) return;
+        if (vidEl.readyState < 2 || vidEl.videoWidth === 0) return;
         fired = true;
+        cleanup();
+        window.__AGY_REVEAL_WAIT_CLEANUP__ = null;
         window.__AGY_REVEAL_DONE_ONCE__ = true;
         triggerSketchBloomReveal(false);
       };
-      vidEl.addEventListener('loadeddata', fire, { once: true });
-      setTimeout(fire, 650);
+      const onTimeout = () => {
+        if (fired) return;
+        fired = true;
+        cleanup();
+        window.__AGY_REVEAL_WAIT_CLEANUP__ = null;
+        window.__AGY_REVEAL_DONE_ONCE__ = true;
+        const ready = vidEl.readyState >= 2 && vidEl.videoWidth > 0;
+        triggerSketchBloomReveal(!ready);
+      };
+      window.__AGY_REVEAL_WAIT_CLEANUP__ = () => {
+        fired = true;
+        cleanup();
+      };
+      vidEl.addEventListener('loadeddata', onFrameReady);
+      vidEl.addEventListener('canplay', onFrameReady);
+      timerId = setTimeout(onTimeout, 4500);
     } else if (!isVideoMode && imgEl && imgEl.getAttribute('data-src') && !imgEl.complete) {
       let fired = false;
+      let timerId = null;
+      const cleanup = () => {
+        if (timerId) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+        imgEl.removeEventListener('load', fire);
+      };
       const fire = () => {
         if (fired) return;
         fired = true;
+        cleanup();
+        window.__AGY_REVEAL_WAIT_CLEANUP__ = null;
         window.__AGY_REVEAL_DONE_ONCE__ = true;
         triggerSketchBloomReveal(false);
       };
+      window.__AGY_REVEAL_WAIT_CLEANUP__ = () => {
+        fired = true;
+        cleanup();
+      };
       imgEl.addEventListener('load', fire, { once: true });
-      setTimeout(fire, 500);
+      timerId = setTimeout(fire, 1500);
     } else {
       window.__AGY_REVEAL_DONE_ONCE__ = true;
       triggerSketchBloomReveal(false);
@@ -1280,33 +1351,58 @@
           videoEl.style.opacity = '1';
           if (scrimEl) scrimEl.style.opacity = '1';
         };
-        if (videoEl.readyState >= 2) {
-          markVideoReady();
-        }
+        const bakeGlassFromVideo = () => {
+          if (!mainTheme.unifiedGlass) return;
+          if (!wpImageUrl || Boolean(st.customVideo)) {
+            if (videoEl.readyState < 2 || videoEl.videoWidth <= 0) return;
+            try {
+              const c = document.createElement('canvas');
+              c.width = 480;
+              c.height = Math.max(240, Math.round(480 * ((videoEl.videoHeight || 1080) / Math.max(1, videoEl.videoWidth || 1920))));
+              const gctx = c.getContext('2d');
+              if (gctx) {
+                gctx.drawImage(videoEl, 0, 0, c.width, c.height);
+                const frameUrl = c.toDataURL('image/webp', 0.82);
+                syncPrebakedGlass(frameUrl, overlayRgb, overlayAlpha, mainTheme.headerBg || '', blurStr);
+              }
+            } catch (e) {}
+          }
+        };
         if (videoEl.getAttribute('data-src') !== wpVideoUrl) {
           videoEl.removeAttribute('data-fallback-tried');
+          videoEl.removeAttribute('data-retry-stage');
           videoEl.style.opacity = '0';
           if (scrimEl) scrimEl.style.opacity = '0';
           videoEl.setAttribute('data-src', wpVideoUrl);
           videoEl.onloadeddata = () => {
             markVideoReady();
-            if (!wpImageUrl || Boolean(st.customVideo)) {
-              try {
-                const c = document.createElement('canvas');
-                c.width = 480;
-                c.height = Math.max(240, Math.round(480 * ((videoEl.videoHeight || 1080) / Math.max(1, videoEl.videoWidth || 1920))));
-                const gctx = c.getContext('2d');
-                if (gctx) {
-                  gctx.drawImage(videoEl, 0, 0, c.width, c.height);
-                  const frameUrl = c.toDataURL('image/webp', 0.82);
-                  syncPrebakedGlass(frameUrl, overlayRgb, overlayAlpha, mainTheme.headerBg || '', blurStr);
-                }
-              } catch (e) {}
-            }
+            bakeGlassFromVideo();
           };
           videoEl.onplaying = markVideoReady;
           videoEl.onerror = () => {
-            const fallbackVid = resolveMediaUrl(mainTheme.wallpaperVideo || '');
+            const retryStage = parseInt(videoEl.getAttribute('data-retry-stage') || '0', 10);
+            // Retry the selected video itself first (drop crossOrigin, then short delayed retry)
+            // so transient load errors never replace the user's selected video with a built-in preset.
+            if (retryStage === 0 && videoEl.hasAttribute('crossorigin')) {
+              videoEl.setAttribute('data-retry-stage', '1');
+              videoEl.removeAttribute('crossorigin');
+              videoEl.src = wpVideoUrl;
+              videoEl.load();
+              videoEl.play().catch(() => {});
+              return;
+            }
+            if (retryStage < 2) {
+              videoEl.setAttribute('data-retry-stage', '2');
+              setTimeout(() => {
+                if (videoEl.getAttribute('data-src') !== wpVideoUrl) return;
+                videoEl.src = wpVideoUrl;
+                videoEl.load();
+                videoEl.play().catch(() => {});
+              }, 450);
+              return;
+            }
+            // Only fall back to built-in theme video when no custom video was explicitly selected
+            const fallbackVid = !st.customVideo ? resolveMediaUrl(mainTheme.wallpaperVideo || '') : '';
             if (fallbackVid && wpVideoUrl !== fallbackVid && !videoEl.getAttribute('data-fallback-tried')) {
               videoEl.setAttribute('data-fallback-tried', '1');
               videoEl.removeAttribute('crossorigin');
@@ -1322,8 +1418,14 @@
           videoEl.src = wpVideoUrl;
           videoEl.load();
           videoEl.play().catch(() => {});
-        } else if (videoEl.paused) {
-          videoEl.play().catch(() => {});
+        } else {
+          if (videoEl.readyState >= 2) {
+            markVideoReady();
+            bakeGlassFromVideo();
+          }
+          if (videoEl.paused) {
+            videoEl.play().catch(() => {});
+          }
         }
       }
       if (!window.__AGY_REVEAL_DONE_ONCE__ && (!st.bootIntro || window.__AGY_BOOT_FINISHED__)) {
@@ -1369,6 +1471,10 @@
       clearInterval(window.__AGY_BOOT_HEX__);
       window.__AGY_BOOT_HEX__ = null;
     }
+    if (window.__AGY_BOOT_RAF__) {
+      cancelAnimationFrame(window.__AGY_BOOT_RAF__);
+      window.__AGY_BOOT_RAF__ = null;
+    }
     if (window.__AGY_BOOT_KEYDOWN__) {
       window.removeEventListener('keydown', window.__AGY_BOOT_KEYDOWN__, true);
       window.__AGY_BOOT_KEYDOWN__ = null;
@@ -1391,6 +1497,8 @@
   function teardownBootOverlay() {
     clearBootTimers();
     stopBootAudio();
+    const pre = document.getElementById('agy-boot-precurtain');
+    if (pre) pre.remove();
     const ov = document.getElementById('agy-boot-overlay');
     if (ov) ov.remove();
     const fl = document.getElementById('agy-flash-curtain');
@@ -1399,13 +1507,305 @@
     if (st) st.remove();
   }
 
+  function mountHorizontalLineBoot(st) {
+    const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
+    const primary = mainTheme.primary || '#38bdf8';
+    const secondary = mainTheme.secondary || '#f8fafc';
+    const durationMs = 4500;
+
+    const bootStyleEl = document.createElement('style');
+    bootStyleEl.id = 'agy-boot-styles';
+    bootStyleEl.textContent = `
+      @keyframes agyLineFillRun {
+        0% { transform: scaleX(0); }
+        100% { transform: scaleX(1); }
+      }
+      @keyframes agyPlaneFlyRun {
+        0% { transform: translate3d(0%, 0, 0); }
+        100% { transform: translate3d(100%, 0, 0); }
+      }
+      #agy-boot-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483000;
+        background:
+          radial-gradient(circle at 50% 48%, ${mainTheme.glow || 'rgba(56, 189, 248, 0.16)'} 0%, transparent 56%),
+          #05070d;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+        color: #f4f4f5;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        user-select: none;
+        opacity: 1;
+        transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        contain: layout style paint;
+      }
+      #agy-boot-overlay.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #agy-boot-overlay.done.instant {
+        display: none;
+        transition: none;
+      }
+      #agy-boot-overlay .agy-line-skip {
+        position: absolute;
+        top: 22px;
+        right: 28px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        color: #d4d4d8;
+        font-size: 11px;
+        letter-spacing: 0.18em;
+        padding: 5px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+      }
+      #agy-boot-overlay .agy-line-skip:hover {
+        background: rgba(255, 255, 255, 0.14);
+        border-color: rgba(255, 255, 255, 0.45);
+        color: #ffffff;
+      }
+      #agy-boot-overlay .agy-line-top {
+        position: absolute;
+        bottom: calc(50% + 30px);
+        left: 0;
+        right: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        pointer-events: none;
+      }
+      #agy-boot-overlay .agy-line-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      #agy-boot-overlay .agy-line-brand span {
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: 0.32em;
+        color: #f8fafc;
+        text-shadow: 0 0 14px ${mainTheme.glow || 'rgba(56, 189, 248, 0.35)'};
+      }
+      #agy-boot-overlay .agy-line-status {
+        font-size: 11px;
+        letter-spacing: 0.22em;
+        color: #94a3b8;
+        min-height: 16px;
+      }
+      #agy-boot-overlay .agy-line-track-wrap {
+        position: relative;
+        width: 75vw;
+        max-width: 1280px;
+        min-width: 280px;
+        margin: 0 auto;
+        height: 36px;
+        display: flex;
+        align-items: center;
+      }
+      #agy-boot-overlay .agy-line-track {
+        position: relative;
+        width: 100%;
+        height: 2.5px;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.14);
+        overflow: visible;
+      }
+      #agy-boot-overlay .agy-line-fill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 100%;
+        border-radius: 9999px;
+        transform-origin: left center;
+        transform: scaleX(0);
+        background: linear-gradient(90deg, ${primary} 0%, ${secondary} 78%, #ffffff 100%);
+        box-shadow: 0 0 12px ${primary};
+        will-change: transform;
+        animation: agyLineFillRun ${durationMs}ms linear forwards;
+      }
+      #agy-boot-overlay .agy-line-plane-track {
+        position: absolute;
+        inset: 0;
+        transform: translate3d(0%, 0, 0);
+        pointer-events: none;
+        will-change: transform;
+        animation: agyPlaneFlyRun ${durationMs}ms linear forwards;
+      }
+      #agy-boot-overlay .agy-line-plane {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        width: 28px;
+        height: 28px;
+        transform: translate(-50%, -50%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #ffffff;
+        filter: drop-shadow(0 0 6px ${primary});
+        pointer-events: none;
+      }
+      #agy-boot-overlay.complete .agy-line-fill {
+        box-shadow: 0 0 22px #ffffff, 0 0 32px ${primary};
+      }
+      #agy-boot-overlay .agy-line-bottom {
+        position: absolute;
+        top: calc(50% + 26px);
+        left: 0;
+        right: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        pointer-events: none;
+      }
+      #agy-boot-overlay .agy-line-pct {
+        font-family: ui-monospace, 'Cascadia Code', 'Consolas', monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: #f8fafc;
+        text-shadow: 0 0 14px ${mainTheme.glow || 'rgba(56, 189, 248, 0.4)'};
+      }
+      #agy-boot-overlay .agy-line-hint {
+        font-size: 10px;
+        letter-spacing: 0.16em;
+        color: #64748b;
+      }
+    `;
+    (document.head || document.documentElement).appendChild(bootStyleEl);
+
+    const overlay = document.createElement('section');
+    overlay.id = 'agy-boot-overlay';
+    overlay.setAttribute('aria-label', 'Màn hình khởi động thanh ngang');
+    overlay.innerHTML = `
+      <button class="agy-line-skip" id="agy-boot-skip" type="button">BỎ QUA ▸</button>
+      <div class="agy-line-top">
+        <div class="agy-line-brand">
+          <span>ANTIGRAVITY</span>
+        </div>
+        <div class="agy-line-status" id="agy-line-status">ĐANG KHỞI TẠO HỆ THỐNG...</div>
+      </div>
+      <div class="agy-line-track-wrap">
+        <div class="agy-line-track">
+          <div class="agy-line-fill" id="agy-line-fill"></div>
+          <div class="agy-line-plane-track">
+            <div class="agy-line-plane" id="agy-line-tip" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M21.5 12c0-.95-.9-1.7-2.25-1.7h-4.6L9.4 3.2c-.25-.35-.65-.55-1.08-.55H6.9c-.4 0-.68.38-.56.76l2.35 6.89H4.8L3.1 7.95c-.18-.25-.46-.4-.77-.4H1.6c-.35 0-.6.33-.5.67L2.35 12 1.1 15.78c-.1.34.15.67.5.67h.73c.31 0 .59-.15.77-.4l1.7-2.35h3.89l-2.35 6.89c-.12.38.16.76.56.76h1.42c.43 0 .83-.2 1.08-.55l5.25-7.1h4.6c1.35 0 2.25-.75 2.25-1.7z"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="agy-line-bottom">
+        <div class="agy-line-pct" id="agy-line-pct">0%</div>
+        <div class="agy-line-hint">NHẤN ESC ĐỂ BỎ QUA</div>
+      </div>
+    `;
+    (document.body || document.documentElement).appendChild(overlay);
+    const preCurtain = document.getElementById('agy-boot-precurtain');
+    if (preCurtain) preCurtain.remove();
+
+    const pctEl = document.getElementById('agy-line-pct');
+    const statusEl = document.getElementById('agy-line-status');
+
+    let finished = false;
+    function finishLineBoot(instant = false) {
+      if (finished) return;
+      finished = true;
+      clearBootTimers();
+      window.__AGY_BOOT_FINISHED__ = true;
+      if (instant) {
+        overlay.classList.add('done', 'instant');
+        overlay.remove();
+        scheduleRevealWhenReady(false);
+        return;
+      }
+      overlay.classList.add('complete');
+      window.__AGY_BOOT_TIMERS__.push(
+        setTimeout(() => {
+          overlay.classList.add('done');
+          window.__AGY_BOOT_TIMERS__.push(
+            setTimeout(() => {
+              if (overlay.isConnected) overlay.remove();
+              scheduleRevealWhenReady(false);
+            }, 420)
+          );
+        }, 260)
+      );
+    }
+
+    const startMs = performance.now();
+    let lastPct = -1;
+
+    function tickPct(now) {
+      if (finished || !overlay.isConnected) return;
+      const t = Math.min(1, (now - startMs) / durationMs);
+      const pct = Math.min(100, Math.round(t * 100));
+
+      if (pct !== lastPct) {
+        lastPct = pct;
+        if (pctEl) pctEl.textContent = `${pct}%`;
+        if (statusEl) {
+          if (pct >= 100) statusEl.textContent = 'HOÀN TẤT • SẴN SÀNG';
+          else if (pct >= 88) statusEl.textContent = 'ĐANG HOÀN THIỆN...';
+          else if (pct >= 58) statusEl.textContent = 'ĐANG ĐỒNG BỘ HÌNH NỀN...';
+          else if (pct >= 24) statusEl.textContent = 'ĐANG NẠP GIAO DIỆN & TÀI NGUYÊN...';
+          else statusEl.textContent = 'ĐANG KHỞI TẠO HỆ THỐNG...';
+        }
+      }
+
+      if (t < 1) {
+        window.__AGY_BOOT_RAF__ = requestAnimationFrame(tickPct);
+      } else {
+        window.__AGY_BOOT_RAF__ = null;
+        finishLineBoot(false);
+      }
+    }
+
+    window.__AGY_BOOT_RAF__ = requestAnimationFrame(tickPct);
+
+    const skipBtn = document.getElementById('agy-boot-skip');
+    if (skipBtn) skipBtn.addEventListener('click', () => finishLineBoot(true));
+
+    window.__AGY_BOOT_KEYDOWN__ = (e) => {
+      if (finished || overlay.classList.contains('done')) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        finishLineBoot(true);
+      }
+    };
+    window.addEventListener('keydown', window.__AGY_BOOT_KEYDOWN__, true);
+  }
+
   function mountBootSequence(forceReplay = false) {
     const st = getState();
+    if (!forceReplay && window.__AGY_LAUNCHER_SPLASH_HANDLED__ && st.bootStyle === 'line') {
+      window.__AGY_BOOT_PLAYED__ = true;
+      window.__AGY_BOOT_FINISHED__ = true;
+      return;
+    }
     if (!forceReplay && (!st.bootIntro || window.__AGY_BOOT_PLAYED__)) {
       return;
     }
     window.__AGY_BOOT_PLAYED__ = true;
     teardownBootOverlay();
+
+    if (st.bootStyle === 'line') {
+      mountHorizontalLineBoot(st);
+      return;
+    }
 
     const starfieldUrl = sanitizeCssUrl(BOOT_ASSETS.starfieldBg || resolveMediaUrl('assets/starfield-boot-bg.jpg'));
     const iconColorUrl = BOOT_ASSETS.agyColorIcon || resolveMediaUrl('assets/agy-icon-color.png');
@@ -1627,15 +2027,15 @@
       #agy-boot-overlay .agy-eq-bars span:nth-child(3) { animation-delay: 0.4s; }
       @keyframes agyEqPulse { from { height: 3px; opacity: 0.45; } to { height: 11px; opacity: 1; } }
     `;
-    document.head.appendChild(bootStyle);
+    (document.head || document.documentElement).appendChild(bootStyle);
 
     const flashCurtain = document.createElement('div');
     flashCurtain.id = 'agy-flash-curtain';
-    document.body.appendChild(flashCurtain);
+    (document.body || document.documentElement).appendChild(flashCurtain);
 
     const overlay = document.createElement('section');
     overlay.id = 'agy-boot-overlay';
-    overlay.setAttribute('aria-label', 'Boot Sequence');
+    overlay.setAttribute('aria-label', 'Trình tự khởi động');
     overlay.innerHTML = `
       <div class="agy-boot-starfield"></div>
       <div class="agy-boot-vignette"></div>
@@ -1645,49 +2045,49 @@
       <header class="agy-boot-header">
         <div class="agy-boot-brand">
           <strong>ANTIGRAVITY</strong>
-          <span class="sub-line">SYNTHESIZE INTELLIGENCE</span>
+          <span class="sub-line">TỔNG HỢP TRÍ TUỆ</span>
           <div class="agy-boot-rev">
-            <span>REV 0.1.9</span>
+            <span>PHIÊN BẢN 0.1.9</span>
             <span>•</span>
-            <span class="blue-rev" id="agy-hud-clock">WEB PROFILE 00:00:00</span>
+            <span class="blue-rev" id="agy-hud-clock">HỒ SƠ 00:00:00</span>
           </div>
         </div>
-        <button class="agy-boot-skip" id="agy-boot-skip" type="button">SKIP ▸</button>
+        <button class="agy-boot-skip" id="agy-boot-skip" type="button">BỎ QUA ▸</button>
       </header>
 
       <div class="agy-boot-stage-wrap">
         <div class="agy-boot-stage active" id="agy-stage-0">
           <img class="agy-splash-logo" id="agy-splash-logo" src="${iconColorUrl}" alt="Antigravity" />
           <div class="agy-splash-wordmark">ANTIGRAVITY</div>
-          <div class="agy-splash-caption">SYNTHESIZE INTELLIGENCE</div>
+          <div class="agy-splash-caption">TỔNG HỢP TRÍ TUỆ</div>
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-1">
           <div style="margin-bottom:6px"><span class="agy-hud-title" data-stagger="26">YÊU CẦU QUYỀN TRUY CẬP</span></div>
-          <div class="agy-hud-subtitle" data-stagger="14">ACCESS PERMISSION REQUIRED</div>
+          <div class="agy-hud-subtitle" data-stagger="14">CẦN XÁC NHẬN QUYỀN TRUY CẬP</div>
           <button class="agy-hud-btn" id="agy-btn-grant" type="button">
-            <span>CẤP QUYỀN &nbsp; GRANT ACCESS</span>
+            <span>CẤP QUYỀN TRUY CẬP</span>
           </button>
           <div class="agy-hud-hint">Nhấn Enter / Space hoặc bấm nút để tiếp tục</div>
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-2">
           <div style="margin-bottom:6px"><span class="agy-hud-title" data-stagger="26">XÁC MINH DANH TÍNH</span></div>
-          <div class="agy-hud-subtitle" data-stagger="14">IDENTITY VERIFICATION</div>
+          <div class="agy-hud-subtitle" data-stagger="14">KIỂM TRA DANH TÍNH NGƯỜI DÙNG</div>
           <div class="agy-id-table">
-            <div class="agy-id-row"><span>TÊN TRUY CẬP / OPERATOR</span><span>SENSEI</span></div>
-            <div class="agy-id-row"><span>MÃ ĐỊNH DANH / UID</span><span>0042</span></div>
-            <div class="agy-id-row"><span>CẤP QUYỀN / LEVEL</span><span>∞</span></div>
+            <div class="agy-id-row"><span>NGƯỜI VẬN HÀNH</span><span>SENSEI</span></div>
+            <div class="agy-id-row"><span>MÃ ĐỊNH DANH</span><span>0042</span></div>
+            <div class="agy-id-row"><span>CẤP QUYỀN</span><span>∞</span></div>
           </div>
           <button class="agy-hud-btn" id="agy-btn-confirm" type="button">
-            <span>XÁC NHẬN &nbsp; CONFIRM IDENTITY</span>
+            <span>XÁC NHẬN DANH TÍNH</span>
           </button>
           <div class="agy-hud-hint">Nhấn Enter / Space hoặc bấm nút để xác nhận</div>
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-morph">
           <div style="margin-bottom:6px"><span class="agy-hud-title" id="agy-morph-title" data-stagger="16">ĐANG TIẾP NHẬN YÊU CẦU</span></div>
-          <div class="agy-hud-subtitle" id="agy-morph-sub" data-stagger="10" style="margin-bottom:10px">ACCESS REQUEST RECEIVED</div>
+          <div class="agy-hud-subtitle" id="agy-morph-sub" data-stagger="10" style="margin-bottom:10px">ĐÃ GHI NHẬN YÊU CẦU TRUY CẬP</div>
           <div class="agy-icon-morph-box">
             <svg class="agy-icon-outline-svg" id="agy-icon-outline-svg" viewBox="0 0 256 256">
               <defs>
@@ -1727,19 +2127,19 @@
             </div>
             <div>
               <div class="agy-hud-title" data-stagger="24" style="font-size:17px;letter-spacing:0.1em;margin-bottom:6px">HOÀN TẤT · ĐÃ XÁC THỰC</div>
-              <div class="agy-hud-subtitle" data-stagger="14" style="margin-bottom:0;font-size:9px;letter-spacing:0.24em">READ COMPLETE · VERIFIED</div>
+              <div class="agy-hud-subtitle" data-stagger="14" style="margin-bottom:0;font-size:9px;letter-spacing:0.24em">ĐỌC HOÀN TẤT · ĐÃ XÁC MINH</div>
             </div>
           </div>
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-6">
-          <div class="agy-welcome-eyebrow" data-stagger="28">WELCOME TO</div>
+          <div class="agy-welcome-eyebrow" data-stagger="28">CHÀO MỪNG ĐẾN VỚI</div>
           <div class="agy-welcome-solid-box agy-welcome-reveal" style="animation-delay:240ms">ANTIGRAVITY</div>
           <div class="agy-welcome-flare-wrap agy-welcome-reveal" style="animation-delay:360ms">
             <img src="${iconColorUrl}" alt="Antigravity" />
           </div>
           <div class="agy-dot-grid-small agy-welcome-reveal" style="margin-bottom:8px;animation-delay:460ms">A N T I G R A V I T Y</div>
-          <div class="agy-hud-hint agy-welcome-reveal" style="color:#a1a1aa;letter-spacing:0.2em;animation-delay:540ms">CHÀO MỪNG SENSEI • SESSION READY</div>
+          <div class="agy-hud-hint agy-welcome-reveal" style="color:#a1a1aa;letter-spacing:0.2em;animation-delay:540ms">CHÀO MỪNG SENSEI • PHIÊN LÀM VIỆC SẴN SÀNG</div>
         </div>
       </div>
 
@@ -1748,16 +2148,16 @@
       <footer class="agy-boot-footer">
         <div style="display:flex;align-items:center">
           <div class="agy-eq-bars"><span></span><span></span><span></span></div>
-          <span id="agy-boot-step-label">[ 01 / 06 ] AUTHORIZATION</span>
+          <span id="agy-boot-step-label">[ 01 / 06 ] PHÂN QUYỀN</span>
         </div>
-        <span id="agy-boot-status-bottom">AWAITING OPERATOR CONSENT</span>
-        <span>ID CONFIRMED : 0042</span>
+        <span id="agy-boot-status-bottom">ĐANG CHỜ NGƯỜI DÙNG XÁC NHẬN</span>
+        <span>MÃ XÁC THỰC : 0042</span>
         <div class="agy-bottom-progress-track">
           <div class="agy-bottom-progress-bar" id="agy-bottom-progress"></div>
         </div>
       </footer>
     `;
-    document.body.appendChild(overlay);
+    (document.body || document.documentElement).appendChild(overlay);
 
     const splashSheen = document.getElementById('agy-splash-sheen');
     const hudScanline = document.getElementById('agy-hud-scanline');
@@ -1873,13 +2273,13 @@
         }
       }
       const meta = [
-        ['[ 00 / 06 ] INITIALIZING', 'LOADING KERNEL...', 10],
-        ['[ 01 / 06 ] AUTHORIZATION', 'AWAITING OPERATOR CONSENT', 24],
-        ['[ 02 / 06 ] IDENTITY CHECK', 'UID 0042 / LEVEL ∞ READY', 42],
-        ['[ 03 / 06 ] ACCESS VECTOR', 'SYNCHRONIZING NEURAL CORE', 58],
-        ['[ 04 / 06 ] PERMISSION STREAM', 'STREAMING CLEARANCE KEYS', 74],
-        ['[ 05 / 06 ] VERIFY', 'PERMISSION AUTHORIZED', 90],
-        ['[ 06 / 06 ] WELCOME', 'SENSEI SESSION ACTIVE', 100]
+        ['[ 00 / 06 ] KHỞI TẠO', 'ĐANG NẠP HỆ THỐNG...', 10],
+        ['[ 01 / 06 ] PHÂN QUYỀN', 'ĐANG CHỜ NGƯỜI DÙNG XÁC NHẬN', 24],
+        ['[ 02 / 06 ] XÁC MINH DANH TÍNH', 'MÃ 0042 / CẤP ∞ SẴN SÀNG', 42],
+        ['[ 03 / 06 ] LUỒNG TRUY CẬP', 'ĐANG ĐỒNG BỘ LÕI XỬ LÝ', 58],
+        ['[ 04 / 06 ] ĐỌC QUYỀN HẠN', 'ĐANG TẢI KHÓA XÁC THỰC', 74],
+        ['[ 05 / 06 ] XÁC THỰC', 'ĐÃ CẤP QUYỀN THÀNH CÔNG', 90],
+        ['[ 06 / 06 ] CHÀO MỪNG', 'PHIÊN LÀM VIỆC ĐÃ SẴN SÀNG', 100]
       ];
       stepLabel.textContent = meta[idx][0];
       statusBottom.textContent = meta[idx][1];
@@ -1913,8 +2313,8 @@
     function runAutoSequenceAfterConfirm() {
       morphTitle.dataset.rawText = 'ĐANG TIẾP NHẬN YÊU CẦU';
       morphTitle.textContent = 'ĐANG TIẾP NHẬN YÊU CẦU';
-      morphSub.dataset.rawText = 'ACCESS REQUEST RECEIVED';
-      morphSub.textContent = 'ACCESS REQUEST RECEIVED';
+      morphSub.dataset.rawText = 'ĐÃ GHI NHẬN YÊU CẦU TRUY CẬP';
+      morphSub.textContent = 'ĐÃ GHI NHẬN YÊU CẦU TRUY CẬP';
       iconOutlineSvg.classList.remove('fade-stroke');
       colorFillImg.classList.remove('filled');
       outlinePath.classList.remove('trace');
@@ -1932,8 +2332,8 @@
         // Fill immediately on stroke completion while swapping the caption concurrently
         morphTitle.dataset.rawText = 'BẮT ĐẦU ĐỌC QUYỀN HẠN';
         morphTitle.textContent = 'BẮT ĐẦU ĐỌC QUYỀN HẠN';
-        morphSub.dataset.rawText = 'PERMISSION READ STARTED';
-        morphSub.textContent = 'PERMISSION READ STARTED';
+        morphSub.dataset.rawText = 'ĐANG ĐỌC THÔNG TIN QUYỀN HẠN';
+        morphSub.textContent = 'ĐANG ĐỌC THÔNG TIN QUYỀN HẠN';
         showStage(4, true);
         startHexStream(true);
         void colorFillImg.offsetWidth;
@@ -1972,7 +2372,7 @@
       const sec = Math.floor((performance.now() - bootStartMs) / 1000);
       const mm = String(Math.floor(sec / 60)).padStart(2, '0');
       const ss = String(sec % 60).padStart(2, '0');
-      hudClock.textContent = `WEB PROFILE 00:${mm}:${ss}`;
+      hudClock.textContent = `HỒ SƠ 00:${mm}:${ss}`;
     }, 250);
 
     showStage(0, false);
@@ -2104,11 +2504,20 @@
       if (overrides.bootIntro !== undefined) {
         localStorage.setItem(STORAGE_BOOT_INTRO, String(st.bootIntro));
       }
+      if (overrides.bootStyle !== undefined) {
+        localStorage.setItem(STORAGE_BOOT_STYLE, st.bootStyle);
+      }
       if (overrides.sketchReveal !== undefined) {
         localStorage.setItem(STORAGE_SKETCH_REVEAL, String(st.sketchReveal));
       }
       if (overrides.tawaGreeting !== undefined) {
         localStorage.setItem(STORAGE_TAWA_GREETING, String(st.tawaGreeting));
+      }
+      if (overrides.rgbBorder !== undefined) {
+        localStorage.setItem(STORAGE_RGB_BORDER, String(st.rgbBorder));
+      }
+      if (overrides.rgbScreen !== undefined) {
+        localStorage.setItem(STORAGE_RGB_SCREEN, String(st.rgbScreen));
       }
       if (overrides.userAvatar !== undefined) {
         localStorage.setItem(STORAGE_USER_AVATAR, overrides.userAvatar);
@@ -2135,9 +2544,11 @@
 
     const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY];
     const bubbleTheme = THEMES[st.bubbleName] || mainTheme;
-    const wpUrl = resolveMediaUrl(st.customWp || mainTheme.wallpaper || '');
     const wpVideoUrl = resolveMediaUrl(st.customVideo || mainTheme.wallpaperVideo || '');
     const isVideoMode = Boolean(st.wpEnabled && st.wpMode === 'video' && wpVideoUrl);
+    // Do not paint the built-in preset wallpaper underneath a user-selected custom video
+    const isCustomVideoActive = Boolean(isVideoMode && st.customVideo);
+    const wpUrl = isCustomVideoActive ? '' : resolveMediaUrl(st.customWp || mainTheme.wallpaper || '');
 
     const oldLegacy = document.getElementById('antigravity-ho-ly-chibi-theme');
     if (oldLegacy) oldLegacy.remove();
@@ -2537,13 +2948,13 @@
     ` : '';
 
     const effectiveBlur = Number.isFinite(st.glassBlur) ? `${st.glassBlur}px` : (mainTheme.headerBlur || '3px');
-    const useUnifiedGlass = Boolean(st.wpEnabled && wpUrl && mainTheme.unifiedGlass);
+    const useUnifiedGlass = Boolean(st.wpEnabled && (wpUrl || isVideoMode) && mainTheme.unifiedGlass);
     if (useUnifiedGlass && typeof syncShellMetrics === 'function') {
       syncShellMetrics();
     }
-    if (useUnifiedGlass) {
+    if (useUnifiedGlass && wpUrl) {
       syncPrebakedGlass(wpUrl, overlayRgb, overlayAlpha, mainTheme.headerBg || '', effectiveBlur);
-    } else {
+    } else if (!useUnifiedGlass) {
       syncPrebakedGlass(null);
     }
     syncVideoAndRevealLayer(st, mainTheme, wpUrl, wpVideoUrl, isVideoMode, overlayRgb, overlayAlpha, bgPosition, effectiveBlur);
@@ -2708,13 +3119,85 @@
       }
 
       /* User Chat Bubble Double-Border Frame & Ornament */
+      ${(st.rgbBorder || st.rgbScreen) ? `
+      @property --agy-rgb-angle {
+        syntax: '<angle>';
+        initial-value: 0deg;
+        inherits: false;
+      }
+      @keyframes agyRgbBorderSpin {
+        0% { --agy-rgb-angle: 0deg; }
+        100% { --agy-rgb-angle: 360deg; }
+      }
+      ` : ''}
+
+      ${st.rgbScreen ? `
+      #agy-screen-rgb-frame {
+        position: fixed !important;
+        inset: 0 !important;
+        pointer-events: none !important;
+        z-index: 2147482000 !important;
+        overflow: hidden !important;
+      }
+      #agy-screen-rgb-frame::before {
+        content: "" !important;
+        position: absolute !important;
+        inset: 0 !important;
+        padding: 3px !important;
+        background: conic-gradient(
+          from var(--agy-rgb-angle),
+          #ff0055,
+          #ff7a00,
+          #ffe600,
+          #00ff88,
+          #00d9ff,
+          #6c2bff,
+          #ff00d4,
+          #ff0055
+        ) !important;
+        -webkit-mask:
+          linear-gradient(#fff 0 0) content-box,
+          linear-gradient(#fff 0 0) !important;
+        -webkit-mask-composite: xor !important;
+        mask-composite: exclude !important;
+        pointer-events: none !important;
+        animation: agyRgbBorderSpin 4.5s linear infinite !important;
+      }
+      #agy-screen-rgb-frame::after {
+        content: "" !important;
+        position: absolute !important;
+        inset: 0 !important;
+        padding: 8px !important;
+        background: conic-gradient(
+          from var(--agy-rgb-angle),
+          #ff0055,
+          #ff7a00,
+          #ffe600,
+          #00ff88,
+          #00d9ff,
+          #6c2bff,
+          #ff00d4,
+          #ff0055
+        ) !important;
+        -webkit-mask:
+          linear-gradient(#fff 0 0) content-box,
+          linear-gradient(#fff 0 0) !important;
+        -webkit-mask-composite: xor !important;
+        mask-composite: exclude !important;
+        filter: blur(8px) !important;
+        opacity: 0.48 !important;
+        pointer-events: none !important;
+        animation: agyRgbBorderSpin 4.5s linear infinite !important;
+      }
+      ` : ''}
+
       .agy-user-bubble-frame {
-        background: ${bubbleTheme.frameBg} !important;
+        background: ${st.rgbBorder ? 'transparent' : bubbleTheme.frameBg} !important;
         border-radius: ${bubbleTheme.isScroll ? '6px' : '14px'} !important;
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 12px ${bubbleTheme.glow} !important;
+        box-shadow: ${st.rgbBorder ? '0 4px 18px rgba(0, 0, 0, 0.45)' : `0 4px 18px rgba(0, 0, 0, 0.45), 0 0 12px ${bubbleTheme.glow}`} !important;
         position: relative !important;
         overflow: visible !important;
-        padding: 1.2px !important;
+        padding: ${st.rgbBorder ? '0px' : '1.2px'} !important;
       }
 
       .agy-user-bubble-frame::after {
@@ -2736,7 +3219,8 @@
         border-radius: ${bubbleTheme.isScroll ? '5px' : '13px'} !important;
         padding: 8px 16px !important;
         color: ${bubbleTheme.textColor} !important;
-        border: ${innerBubbleBorder} !important;
+        border: ${st.rgbBorder ? '1px solid transparent' : innerBubbleBorder} !important;
+        position: relative !important;
         overflow: visible !important;
         font-weight: 450 !important;
       }
@@ -2747,10 +3231,10 @@
 
       /* Double-Border Input Composer */
       .surface-composer {
-        background: ${inputOuterBorder} !important;
+        background: ${st.rgbBorder ? 'transparent' : inputOuterBorder} !important;
         border-radius: 16px !important;
-        padding: 1.5px !important;
-        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 0 14px ${bubbleTheme.glow} !important;
+        padding: ${st.rgbBorder ? '0px' : '1.5px'} !important;
+        box-shadow: ${st.rgbBorder ? '0 6px 24px rgba(0, 0, 0, 0.48)' : `0 6px 24px rgba(0, 0, 0, 0.5), 0 0 14px ${bubbleTheme.glow}`} !important;
         position: relative !important;
       }
 
@@ -2758,8 +3242,68 @@
         background: ${inputCardBg} !important;
         backdrop-filter: none !important;
         border-radius: 14.5px !important;
-        border: ${bubbleTheme.innerBorder || '1px solid rgba(255, 255, 255, 0.07)'} !important;
+        position: relative !important;
+        border: ${st.rgbBorder ? '1px solid transparent' : (bubbleTheme.innerBorder || '1px solid rgba(255, 255, 255, 0.07)')} !important;
       }
+
+      ${st.rgbBorder ? `
+      .surface-composer-card::before,
+      .agy-user-bubble::before {
+        content: "" !important;
+        position: absolute !important;
+        inset: -1.5px !important;
+        border-radius: inherit !important;
+        padding: 2px !important;
+        background: conic-gradient(
+          from var(--agy-rgb-angle),
+          #ff0055,
+          #ff7a00,
+          #ffe600,
+          #00ff88,
+          #00d9ff,
+          #6c2bff,
+          #ff00d4,
+          #ff0055
+        ) !important;
+        -webkit-mask:
+          linear-gradient(#fff 0 0) content-box,
+          linear-gradient(#fff 0 0) !important;
+        -webkit-mask-composite: xor !important;
+        mask-composite: exclude !important;
+        pointer-events: none !important;
+        z-index: 20 !important;
+        animation: agyRgbBorderSpin 3.6s linear infinite !important;
+      }
+
+      .surface-composer-card::after {
+        content: "" !important;
+        position: absolute !important;
+        inset: -3px !important;
+        border-radius: inherit !important;
+        padding: 4px !important;
+        background: conic-gradient(
+          from var(--agy-rgb-angle),
+          #ff0055,
+          #ff7a00,
+          #ffe600,
+          #00ff88,
+          #00d9ff,
+          #6c2bff,
+          #ff00d4,
+          #ff0055
+        ) !important;
+        -webkit-mask:
+          linear-gradient(#fff 0 0) content-box,
+          linear-gradient(#fff 0 0) !important;
+        -webkit-mask-composite: xor !important;
+        mask-composite: exclude !important;
+        filter: blur(7px) !important;
+        opacity: 0.58 !important;
+        pointer-events: none !important;
+        z-index: 19 !important;
+        animation: agyRgbBorderSpin 3.6s linear infinite !important;
+      }
+      ` : ''}
 
       /* High-contrast pill badges for top composer bar (adaptive light/dark theme) */
       .surface-composer [data-testid="project-selector-trigger"],
@@ -2883,9 +3427,25 @@
       }
     `;
 
+    syncScreenRgbFrame(st);
     syncTitleBarOverlay(st);
     scheduleTitleBarSync(st);
     syncEmptyGreeting(st);
+  }
+
+  function syncScreenRgbFrame(stOverride) {
+    const st = stOverride || getState();
+    let frame = document.getElementById('agy-screen-rgb-frame');
+    if (st.rgbScreen) {
+      if (!frame && (document.body || document.documentElement)) {
+        frame = document.createElement('div');
+        frame.id = 'agy-screen-rgb-frame';
+        frame.setAttribute('aria-hidden', 'true');
+        (document.body || document.documentElement).appendChild(frame);
+      }
+    } else if (frame) {
+      frame.remove();
+    }
   }
 
   function syncTitleBarOverlay(stOverride) {
@@ -2943,6 +3503,8 @@
     }
     const liveBgLayer = document.getElementById('agy-live-bg-layer');
     if (liveBgLayer) liveBgLayer.remove();
+    const screenRgbFrame = document.getElementById('agy-screen-rgb-frame');
+    if (screenRgbFrame) screenRgbFrame.remove();
     const styleEl = document.getElementById('antigravity-custom-theme-active');
     if (styleEl) styleEl.remove();
     const fontStyleEl = document.getElementById('agy-greeting-font-style');
@@ -2975,9 +3537,19 @@
   window.__ANTIGRAVITY_REMOVE_CUSTOM_THEME__ = removeCustomTheme;
   window.__ANTIGRAVITY_OPEN_THEME_MODAL__ = openCustomThemeModal;
 
-  function bootstrapEngineDom() {
-    applyTheme();
+  // Mount boot screen immediately on documentElement so it covers Antigravity's native splash icon on launch
+  if (document.documentElement) {
     mountBootSequence(false);
+  }
+  function bootstrapEngineDom() {
+    mountBootSequence(false);
+    // If boot overlay is active, let the GPU compositor start the animation cleanly before heavy theme/video hydration
+    const bootOv = document.getElementById('agy-boot-overlay');
+    if (bootOv && !bootOv.classList.contains('done')) {
+      setTimeout(() => applyTheme(), 120);
+    } else {
+      applyTheme();
+    }
   }
   if (document.body && document.head) {
     bootstrapEngineDom();
@@ -3006,8 +3578,8 @@
         <div id="agy-custom-theme-modal-dialog" style="background: rgba(16, 12, 11, 0.97); border: 1.2px solid rgba(212, 148, 106, 0.35); border-radius: 18px; width: 100%; max-width: 900px; height: 86vh; max-height: 860px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.9), 0 0 32px rgba(224, 142, 85, 0.25); font-family: system-ui, -apple-system, sans-serif;">
           <div id="agy-custom-theme-modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 18px 26px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); background: rgba(22, 16, 14, 0.85);">
             <div style="display: flex; align-items: center; gap: 10px;">
-              <span style="font-size: 17px; font-weight: 600; color: #f4f4f5; letter-spacing: -0.2px;">Custom Theme Studio</span>
-              <span id="agy-custom-theme-badge" style="font-size: 11.5px; padding: 2.5px 9px; border-radius: 9999px; background: rgba(224, 142, 85, 0.2); color: #e08e55; font-weight: 500; border: 1px solid rgba(224, 142, 85, 0.3);">${THEME_KEYS.length} Preset${THEME_KEYS.length > 1 ? 's' : ''}</span>
+              <span style="font-size: 17px; font-weight: 600; color: #f4f4f5; letter-spacing: -0.2px;">Trình Tùy Biến Giao Diện</span>
+              <span id="agy-custom-theme-badge" style="font-size: 11.5px; padding: 2.5px 9px; border-radius: 9999px; background: rgba(224, 142, 85, 0.2); color: #e08e55; font-weight: 500; border: 1px solid rgba(224, 142, 85, 0.3);">${THEME_KEYS.length} Mẫu</span>
             </div>
             <button id="agy-theme-modal-close-btn" type="button" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
           </div>
@@ -3046,21 +3618,21 @@
         <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.cardBg || 'rgba(22, 16, 14, 0.72)'}; border-radius: 12px; padding: 16px 20px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 12px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <div>
-              <div style="font-size: 14.5px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Wallpaper, Pre-Baked Blur & Config</div>
-              <div style="font-size: 12.5px; color: #a1a1aa;">Balance artwork clarity, 120fps pre-baked frosted glass blur, or share config JSON.</div>
+              <div style="font-size: 14.5px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Hình nền, Kính mờ &amp; Cấu hình</div>
+              <div style="font-size: 12.5px; color: #a1a1aa;">Cân chỉnh độ sáng nền, độ mờ kính dựng sẵn mượt 120fps hoặc chia sẻ cấu hình JSON.</div>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-wp-toggle" type="checkbox" ${st.wpEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Backdrop
+                Hiển thị nền
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #a1a1aa;">
-                Dim
-                <input id="agy-dim-slider" type="range" min="15" max="92" value="${st.dimming}" style="width: 96px; cursor: pointer; accent-color: #ffffff; height: 5px;" />
+                Làm tối
+                <input id="agy-dim-slider" type="range" min="0" max="92" value="${st.dimming}" style="width: 96px; cursor: pointer; accent-color: #ffffff; height: 5px;" />
                 <span id="agy-dim-val" style="min-width: 32px; text-align: right;">${st.dimming}%</span>
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #a1a1aa;">
-                Blur
+                Độ mờ
                 <input id="agy-blur-slider" type="range" min="0" max="16" value="${st.glassBlur}" style="width: 78px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
                 <span id="agy-blur-val" style="min-width: 30px; text-align: right;">${st.glassBlur}px</span>
               </label>
@@ -3073,13 +3645,13 @@
                 <input id="agy-wp-upload" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" style="display: none;" />
               </label>
               <button id="agy-export-btn" type="button" style="padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                Export JSON
+                Xuất JSON
               </button>
               <button id="agy-import-toggle" type="button" style="padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                Import JSON
+                Nhập JSON
               </button>
               <button id="agy-reset-btn" type="button" style="padding: 5px 10px; border-radius: 8px; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                Reset
+                Đặt lại
               </button>
             </div>
           </div>
@@ -3087,42 +3659,54 @@
             <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-boot-toggle" type="checkbox" ${st.bootIntro ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Boot Intro + Tawa Voice
+                Màn hình khởi động
               </label>
+              <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.28);">
+                <button id="agy-boot-style-line" type="button" style="padding: 3px 9px; font-size: 11px; cursor: pointer; border: none; background: ${st.bootStyle === 'line' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.bootStyle === 'line' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.bootStyle === 'line' ? '600' : '400'};">Thanh ngang 0–100%</button>
+                <button id="agy-boot-style-hud" type="button" style="padding: 3px 9px; font-size: 11px; cursor: pointer; border: none; border-left: 1px solid ${mainTheme.borderColor}; background: ${st.bootStyle === 'hud' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.bootStyle === 'hud' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.bootStyle === 'hud' ? '600' : '400'};">Starfield HUD</button>
+              </div>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-sketch-toggle" type="checkbox" ${st.sketchReveal ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
                 Vẽ nét → Loang màu
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-greeting-toggle" type="checkbox" ${st.tawaGreeting ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Câu chào Custom
+                Câu chào tùy chỉnh
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-task-voice-toggle" type="checkbox" ${st.taskVoiceEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Voice xong Task
+                Âm báo xong tác vụ
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
+                <input id="agy-rgb-border-toggle" type="checkbox" ${st.rgbBorder ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Viền chat RGB
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
+                <input id="agy-rgb-screen-toggle" type="checkbox" ${st.rgbScreen ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Viền màn hình RGB
               </label>
               <span id="agy-upload-status" style="font-size: 11.5px; color: #93c5fd;"></span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <button id="agy-custom-vg-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                Tùy chỉnh Voice &amp; Câu chào ▾
+                Tùy chỉnh Âm báo &amp; Câu chào ▾
               </button>
               <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                Replay Intro
+                Phát lại khởi động
               </button>
               <button id="agy-replay-reveal-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                Replay Vẽ Nền
+                Phát lại vẽ nền
               </button>
             </div>
           </div>
           <div id="agy-custom-vg-box" style="display: none; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);">
             <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Voice báo xong Task (Random)</span>
+                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Âm báo xong tác vụ (Ngẫu nhiên)</span>
                 <div style="display: flex; align-items: center; gap: 6px;">
-                  <button id="agy-task-voice-test" type="button" title="Nghe thử ngẫu nhiên" style="padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; font-size: 11.5px; cursor: pointer;">🎲 Test</button>
+                  <button id="agy-task-voice-test" type="button" title="Nghe thử ngẫu nhiên" style="padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; font-size: 11.5px; cursor: pointer;">🎲 Nghe thử</button>
                   <label style="padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
-                    Thêm Voice
+                    Thêm âm thanh
                     <input id="agy-task-voice-upload" type="file" multiple accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" style="display: none;" />
                   </label>
                 </div>
@@ -3133,11 +3717,11 @@
                 <span id="agy-task-voice-vol-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #d4d4d8;">${st.taskVoiceVol}%</span>
               </div>
               <div id="agy-task-voice-list" style="display: flex; flex-direction: column; gap: 5px; max-height: 112px; overflow-y: auto;"></div>
-              <div style="font-size: 11px; color: #71717a;">Chỉ tạo Audio khi tác vụ vừa xong rồi tự hủy (0 MB RAM khi rảnh).</div>
+              <div style="font-size: 11px; color: #71717a;">Chỉ tạo trình phát âm thanh khi tác vụ vừa xong rồi tự giải phóng (0 MB RAM khi rảnh).</div>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Câu chào Custom (mỗi dòng 1 câu)</span>
+                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Câu chào tùy chỉnh (mỗi dòng 1 câu)</span>
                 <span id="agy-greeting-msg" style="font-size: 11px; color: #93c5fd;"></span>
               </div>
               <textarea id="agy-greeting-lines" rows="4" placeholder="Nhập câu chào riêng của bạn (mỗi dòng 1 câu)..." style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 7px 9px; font-size: 12px; resize: vertical; line-height: 1.45;">${escapeHtml((st.customGreetings || []).join('\n'))}</textarea>
@@ -3148,10 +3732,10 @@
             </div>
           </div>
           <div id="agy-import-box" style="display: none; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08);">
-            <textarea id="agy-import-text" rows="3" placeholder='Paste exported theme config JSON here (e.g. {"themeName":"WLOP Cosmic","dimming":45,...})' style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.35); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; padding: 8px 10px; font-family: monospace; font-size: 12px; resize: vertical;"></textarea>
+            <textarea id="agy-import-text" rows="3" placeholder='Dán cấu hình JSON đã xuất vào đây (ví dụ: {"themeName":"WLOP Cosmic","dimming":45,...})' style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.35); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; padding: 8px 10px; font-family: monospace; font-size: 12px; resize: vertical;"></textarea>
             <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px;">
               <span id="agy-import-msg" style="font-size: 12px; color: #fca5a5;"></span>
-              <button id="agy-import-apply" type="button" style="padding: 5px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 12px; border: none; cursor: pointer;">Apply JSON</button>
+              <button id="agy-import-apply" type="button" style="padding: 5px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 12px; border: none; cursor: pointer;">Áp dụng JSON</button>
             </div>
           </div>
         </div>
@@ -3159,36 +3743,36 @@
         <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.cardBg || 'rgba(22, 16, 14, 0.72)'}; border-radius: 12px; padding: 14px 20px; margin-bottom: 24px; display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
             <div>
-              <div style="font-size: 14px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Chat Avatars (User & AI Agent)</div>
-              <div style="font-size: 12px; color: #a1a1aa;">Profile badges rendered beside chat messages (auto-compressed WebP).</div>
+              <div style="font-size: 14px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Ảnh đại diện trò chuyện (Bạn &amp; Trợ lý AI)</div>
+              <div style="font-size: 12px; color: #a1a1aa;">Ảnh đại diện hiển thị cạnh tin nhắn (tự động nén sang WebP).</div>
             </div>
             <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
               <div style="display: flex; align-items: center; gap: 8px;">
                 <div id="agy-user-av-preview" style="width: 30px; height: 30px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.primary}; background: rgba(255,255,255,0.06) ${effUserAv ? `url('${effUserAv}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${effUserAv ? '' : 'U'}</div>
                 <label style="padding: 4px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                  User
+                  Bạn
                   <input id="agy-user-av-upload" type="file" accept="image/*" style="display: none;" />
                 </label>
-                <button id="agy-user-av-clear" type="button" style="padding: 4px 8px; border-radius: 7px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #a1a1aa; font-size: 11.5px; cursor: pointer;">Off</button>
+                <button id="agy-user-av-clear" type="button" style="padding: 4px 8px; border-radius: 7px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #a1a1aa; font-size: 11.5px; cursor: pointer;">Tắt</button>
               </div>
               <div style="display: flex; align-items: center; gap: 8px;">
                 <div id="agy-agent-av-preview" style="width: 30px; height: 30px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.secondary || mainTheme.primary}; background: rgba(255,255,255,0.06) ${effAgentAv ? `url('${effAgentAv}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${effAgentAv ? '' : 'AI'}</div>
                 <label style="padding: 4px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                  Agent
+                  Trợ lý AI
                   <input id="agy-agent-av-upload" type="file" accept="image/*" style="display: none;" />
                 </label>
-                <button id="agy-agent-av-clear" type="button" style="padding: 4px 8px; border-radius: 7px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #a1a1aa; font-size: 11.5px; cursor: pointer;">Off</button>
+                <button id="agy-agent-av-clear" type="button" style="padding: 4px 8px; border-radius: 7px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #a1a1aa; font-size: 11.5px; cursor: pointer;">Tắt</button>
               </div>
             </div>
           </div>
           <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07);">
             <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #a1a1aa;">
-              Size
+              Kích thước
               <input id="agy-av-size" type="range" min="22" max="52" value="${st.avatarSize}" style="width: 100px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
               <span id="agy-av-size-val" style="min-width: 34px;">${st.avatarSize}px</span>
             </label>
             <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #a1a1aa;">
-              Corner Radius
+              Bo góc
               <input id="agy-av-rad" type="range" min="0" max="50" value="${st.avatarRadius}" style="width: 100px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
               <span id="agy-av-rad-val" style="min-width: 34px;">${st.avatarRadius}%</span>
             </label>
@@ -3196,8 +3780,8 @@
         </div>
 
         <div style="margin-bottom: 28px;">
-          <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">User Chat Bubble</div>
-          <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">Mix and match bubble frame & ornament independently from the active wallpaper.</div>
+          <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">Bong bóng tin nhắn của bạn</div>
+          <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">Tự do phối khung tin nhắn và họa tiết độc lập với hình nền hiện tại.</div>
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
             ${THEME_KEYS.map(name => {
               const th = THEMES[name];
@@ -3211,7 +3795,7 @@
                     <div style="position: relative; width: 192px; height: 46px; padding: 1.2px; border-radius: ${th.isScroll ? '6px' : '12px'}; background: ${th.frameBg}; box-shadow: 0 4px 14px rgba(0,0,0,0.45), 0 0 10px ${th.glow};">
                       <div style="position: relative; width: 100%; height: 100%; background: ${th.bg}; border: ${th.innerBorder || '1px solid ' + th.borderColor}; border-radius: ${th.isScroll ? '4px' : '11px'}; display: flex; align-items: center; padding: 0 16px;">
                         ${th.sticker ? `<div style="position: absolute; top: ${stickerTop}px; right: 8px; width: ${stickerW}px; height: ${stickerH}px; background-image: url('${th.sticker}'); background-size: contain; background-position: ${th.isOrnament ? 'center' : 'bottom center'}; background-repeat: no-repeat; pointer-events: none;"></div>` : ''}
-                        <span style="font-size: 13.5px; font-weight: 500; color: ${th.textColor};">Hello ✨</span>
+                        <span style="font-size: 13.5px; font-weight: 500; color: ${th.textColor};">Xin chào ✨</span>
                       </div>
                     </div>
                   </div>
@@ -3226,8 +3810,8 @@
         </div>
 
         <div style="margin-bottom: 28px;">
-          <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">Composer Style</div>
-          <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">Customize the chat input frame without affecting keyboard shortcuts or attachments.</div>
+          <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">Kiểu khung nhập liệu</div>
+          <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">Tùy biến khung nhập tin nhắn mà không ảnh hưởng phím tắt hay đính kèm tệp.</div>
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
             ${Object.entries(INPUT_STYLES).map(([key, item]) => {
               const isSelected = key === st.inputStyle;
@@ -3243,8 +3827,8 @@
                   <div class="agy-input-preview-outer" style="position: relative; margin-top: 8px; padding: 1.5px; border-radius: 10px; background: ${key === 'double_gold' ? 'linear-gradient(135deg, #f59e0b, #fbbf24)' : activeBubbleTh.frameBg};">
                     <div class="agy-input-preview-sticker" style="position: absolute; ${previewStickerStyle} background-image: url('${activeBubbleTh.sticker || ''}'); background-size: contain; background-repeat: no-repeat; display: ${key !== 'minimal' && activeBubbleTh.sticker ? 'block' : 'none'}; pointer-events: none;"></div>
                     <div class="agy-input-preview-inner" style="background: ${previewInnerBg}; border-radius: 9px; padding: 8px 12px; font-size: 12px; color: #a1a1aa; display: flex; justify-content: space-between; align-items: center;">
-                      <span>Ask anything, @ to mention...</span>
-                      <span class="agy-input-preview-turbo" style="color: ${activeBubbleTh.primary}; font-size: 11px;">Send →</span>
+                      <span>Nhập nội dung bất kỳ, gõ @ để gắn thẻ...</span>
+                      <span class="agy-input-preview-turbo" style="color: ${activeBubbleTh.primary}; font-size: 11px;">Gửi →</span>
                     </div>
                   </div>
                   <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -3353,16 +3937,44 @@
         syncModeButtons('video');
         if (wpToggle) wpToggle.checked = true;
         if (uploadStatus) {
-          uploadStatus.textContent = hasVid ? '' : 'Hãy chọn Furina Live hoặc một Video đã lưu bên dưới';
+          uploadStatus.textContent = hasVid ? '' : 'Hãy chọn mẫu nền động hoặc một video đã lưu bên dưới';
         }
         renderPresetsSection();
       });
     }
 
     const bootToggle = container.querySelector('#agy-boot-toggle');
+    const bootStyleLineBtn = container.querySelector('#agy-boot-style-line');
+    const bootStyleHudBtn = container.querySelector('#agy-boot-style-hud');
+    function syncBootStyleButtons(activeStyle) {
+      if (bootStyleLineBtn) {
+        bootStyleLineBtn.style.background = activeStyle === 'line' ? 'rgba(255,255,255,0.18)' : 'transparent';
+        bootStyleLineBtn.style.color = activeStyle === 'line' ? '#ffffff' : '#a1a1aa';
+        bootStyleLineBtn.style.fontWeight = activeStyle === 'line' ? '600' : '400';
+      }
+      if (bootStyleHudBtn) {
+        bootStyleHudBtn.style.background = activeStyle === 'hud' ? 'rgba(255,255,255,0.18)' : 'transparent';
+        bootStyleHudBtn.style.color = activeStyle === 'hud' ? '#ffffff' : '#a1a1aa';
+        bootStyleHudBtn.style.fontWeight = activeStyle === 'hud' ? '600' : '400';
+      }
+    }
     if (bootToggle) {
       bootToggle.addEventListener('change', (e) => {
         applyTheme({ bootIntro: e.target.checked });
+      });
+    }
+    if (bootStyleLineBtn) {
+      bootStyleLineBtn.addEventListener('click', () => {
+        applyTheme({ bootStyle: 'line', bootIntro: true });
+        if (bootToggle) bootToggle.checked = true;
+        syncBootStyleButtons('line');
+      });
+    }
+    if (bootStyleHudBtn) {
+      bootStyleHudBtn.addEventListener('click', () => {
+        applyTheme({ bootStyle: 'hud', bootIntro: true });
+        if (bootToggle) bootToggle.checked = true;
+        syncBootStyleButtons('hud');
       });
     }
     const sketchToggle = container.querySelector('#agy-sketch-toggle');
@@ -3375,6 +3987,18 @@
     if (greetingToggle) {
       greetingToggle.addEventListener('change', (e) => {
         applyTheme({ tawaGreeting: e.target.checked });
+      });
+    }
+    const rgbBorderToggle = container.querySelector('#agy-rgb-border-toggle');
+    if (rgbBorderToggle) {
+      rgbBorderToggle.addEventListener('change', (e) => {
+        applyTheme({ rgbBorder: e.target.checked });
+      });
+    }
+    const rgbScreenToggle = container.querySelector('#agy-rgb-screen-toggle');
+    if (rgbScreenToggle) {
+      rgbScreenToggle.addEventListener('change', (e) => {
+        applyTheme({ rgbScreen: e.target.checked });
       });
     }
     function closeHostModalsForPreview() {
@@ -3428,21 +4052,7 @@
 
     function triggerRevealOnReady(kind) {
       if (!getState().sketchReveal) return;
-      if (kind === 'video') {
-        const vidEl = document.getElementById('agy-live-bg-video');
-        if (vidEl) {
-          const onReady = () => triggerSketchBloomReveal(false);
-          if (vidEl.readyState >= 2) onReady();
-          else vidEl.addEventListener('loadeddata', onReady, { once: true });
-        }
-      } else {
-        const imgEl = document.getElementById('agy-live-bg-img');
-        if (imgEl) {
-          const onReady = () => triggerSketchBloomReveal(false);
-          if (imgEl.complete) onReady();
-          else imgEl.addEventListener('load', onReady, { once: true });
-        }
-      }
+      scheduleRevealWhenReady(false);
     }
 
     const wpUpload = container.querySelector('#agy-wp-upload');
@@ -3455,7 +4065,7 @@
 
       const uploaded = await uploadMediaToServer(file, isVideo ? 'custom.mp4' : 'custom.png');
       let mediaUrl = uploaded && uploaded.url ? uploaded.url : '';
-      const displayName = (uploaded && uploaded.name) || file.name || (isVideo ? 'Custom Video' : 'Custom Image');
+      const displayName = (uploaded && uploaded.name) || file.name || (isVideo ? 'Video tùy chỉnh' : 'Ảnh tùy chỉnh');
 
       if (!mediaUrl) {
         if (isVideo) {
@@ -3593,8 +4203,8 @@
         const json = JSON.stringify(getState(), null, 2);
         if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
           navigator.clipboard.writeText(json).then(() => {
-            exportBtn.textContent = 'Copied ✓';
-            setTimeout(() => { exportBtn.textContent = 'Export JSON'; }, 1500);
+            exportBtn.textContent = 'Đã chép ✓';
+            setTimeout(() => { exportBtn.textContent = 'Xuất JSON'; }, 1500);
           }).catch(() => {
             if (importBox && importText) {
               importBox.style.display = 'flex';
@@ -3620,17 +4230,17 @@
         try {
           const parsed = JSON.parse(importText.value.trim());
           if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            throw new Error('Config must be a JSON object');
+            throw new Error('Cấu hình phải là một đối tượng JSON hợp lệ');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootStyle', 'sketchReveal', 'tawaGreeting', 'rgbBorder', 'rgbScreen'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
           applyTheme(allowed);
           renderThemePanels(container);
         } catch (err) {
-          if (importMsg) importMsg.textContent = 'Invalid JSON: ' + err.message;
+          if (importMsg) importMsg.textContent = 'JSON không hợp lệ: ' + err.message;
         }
       });
     }
@@ -3651,8 +4261,11 @@
       localStorage.removeItem(STORAGE_DIMMING);
       localStorage.removeItem(STORAGE_WP_ENABLED);
       localStorage.removeItem(STORAGE_BOOT_INTRO);
+      localStorage.removeItem(STORAGE_BOOT_STYLE);
       localStorage.removeItem(STORAGE_SKETCH_REVEAL);
       localStorage.removeItem(STORAGE_TAWA_GREETING);
+      localStorage.removeItem(STORAGE_RGB_BORDER);
+      localStorage.removeItem(STORAGE_RGB_SCREEN);
       localStorage.removeItem(STORAGE_TASK_VOICE_ENABLED);
       localStorage.removeItem(STORAGE_TASK_VOICE_VOL);
       localStorage.removeItem(STORAGE_CUSTOM_GREETINGS);
@@ -3676,13 +4289,19 @@
         avatarSize: 32,
         avatarRadius: 50,
         bootIntro: true,
+        bootStyle: 'line',
         sketchReveal: true,
-        tawaGreeting: true
+        tawaGreeting: true,
+        rgbBorder: true,
+        rgbScreen: true
       });
       syncModeButtons(defMode);
+      syncBootStyleButtons('line');
       if (bootToggle) bootToggle.checked = true;
       if (sketchToggle) sketchToggle.checked = true;
       if (greetingToggle) greetingToggle.checked = true;
+      if (rgbBorderToggle) rgbBorderToggle.checked = true;
+      if (rgbScreenToggle) rgbScreenToggle.checked = true;
       if (taskVoiceToggle) taskVoiceToggle.checked = true;
       if (taskVoiceVolSlider) taskVoiceVolSlider.value = 85;
       if (taskVoiceVolVal) taskVoiceVolVal.textContent = '85%';
@@ -3740,7 +4359,7 @@
       if (!taskVoiceListEl) return;
       const voices = getMediaLibrary('audio');
       if (voices.length === 0) {
-        taskVoiceListEl.innerHTML = `<div style="font-size: 11.5px; color: #71717a; padding: 6px 2px;">Chưa có file voice nào. Bấm "Thêm Voice" để nạp 1 hoặc nhiều file .mp3/.wav/.ogg/.m4a.</div>`;
+        taskVoiceListEl.innerHTML = `<div style="font-size: 11.5px; color: #71717a; padding: 6px 2px;">Chưa có tệp âm thanh nào. Bấm "Thêm âm thanh" để nạp 1 hoặc nhiều tệp .mp3/.wav/.ogg/.m4a.</div>`;
         return;
       }
       taskVoiceListEl.innerHTML = voices.map((v, idx) => `
@@ -3787,12 +4406,12 @@
       taskVoiceUpload.addEventListener('change', async (e) => {
         const files = Array.from((e.target && e.target.files) || []);
         if (files.length === 0) return;
-        if (uploadStatus) uploadStatus.textContent = `Đang nạp ${files.length} voice...`;
+        if (uploadStatus) uploadStatus.textContent = `Đang nạp ${files.length} âm thanh...`;
         let nextVoices = getMediaLibrary('audio');
         for (const file of files) {
           const uploaded = await uploadMediaToServer(file, 'task_voice.mp3');
           let mediaUrl = uploaded && uploaded.url ? uploaded.url : '';
-          const displayName = (uploaded && uploaded.name) || file.name || 'Task Voice';
+          const displayName = (uploaded && uploaded.name) || file.name || 'Âm thanh tác vụ';
           if (!mediaUrl) {
             mediaUrl = await new Promise((resolve) => {
               const reader = new FileReader();
@@ -3808,7 +4427,7 @@
         taskVoiceUpload.value = '';
         applyTheme({ taskVoices: nextVoices, taskVoiceEnabled: true });
         if (taskVoiceToggle) taskVoiceToggle.checked = true;
-        if (uploadStatus) uploadStatus.textContent = `Đã thêm ${files.length} voice (${nextVoices.length} tổng)!`;
+        if (uploadStatus) uploadStatus.textContent = `Đã thêm ${files.length} âm thanh (tổng ${nextVoices.length})!`;
         renderTaskVoiceList();
       });
     }
@@ -3817,7 +4436,7 @@
       customVgToggle.addEventListener('click', () => {
         const isHidden = customVgBox.style.display === 'none';
         customVgBox.style.display = isHidden ? 'grid' : 'none';
-        customVgToggle.textContent = isHidden ? 'Tùy chỉnh Voice & Câu chào ▴' : 'Tùy chỉnh Voice & Câu chào ▾';
+        customVgToggle.textContent = isHidden ? 'Tùy chỉnh Âm báo & Câu chào ▴' : 'Tùy chỉnh Âm báo & Câu chào ▾';
       });
     }
     if (greetingSaveBtn && greetingLinesEl) {
@@ -3828,7 +4447,7 @@
         window.__AGY_GREETING_NEED_FRESH__ = true;
         syncEmptyGreeting();
         if (greetingMsgEl) {
-          greetingMsgEl.textContent = lines.length > 0 ? `Đã lưu (${lines.length} câu)` : 'Đã xóa câu chào custom';
+          greetingMsgEl.textContent = lines.length > 0 ? `Đã lưu (${lines.length} câu)` : 'Đã xóa câu chào tùy chỉnh';
           setTimeout(() => { if (greetingMsgEl) greetingMsgEl.textContent = ''; }, 2000);
         }
       });
@@ -3876,7 +4495,7 @@
       }
       applyTheme(patch);
       if (uploadStatus) {
-        uploadStatus.textContent = isVideo ? 'Đã xóa video khỏi thư viện!' : (isAudio ? 'Đã xóa voice khỏi danh sách!' : 'Đã xóa ảnh khỏi thư viện!');
+        uploadStatus.textContent = isVideo ? 'Đã xóa video khỏi thư viện!' : (isAudio ? 'Đã xóa âm thanh khỏi danh sách!' : 'Đã xóa ảnh khỏi thư viện!');
       }
       if (isAudio) {
         renderTaskVoiceList();
@@ -3933,7 +4552,7 @@
         const isSelected = isVideoTab
           ? isSameMediaUrl(curSt.customVideo, item.url)
           : isSameMediaUrl(curSt.customWp, item.url);
-        const displayName = item.name || deriveMediaName(item.url, isVideoTab ? 'Saved Video' : 'Saved Image');
+        const displayName = item.name || deriveMediaName(item.url, isVideoTab ? 'Video đã lưu' : 'Ảnh đã lưu');
         const deleteBtnHtml = `
           <button type="button" class="agy-saved-delete-btn" data-url="${escapeHtml(item.url)}" title="Xóa khỏi thư viện" style="position: absolute; top: 8px; right: 8px; z-index: 4; width: 24px; height: 24px; border-radius: 9999px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(10, 12, 18, 0.72); color: #fca5a5; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background-color 0.15s ease, border-color 0.15s ease;">
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
@@ -3966,8 +4585,8 @@
       }).join('');
 
       host.innerHTML = `
-        <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">Theme Presets — ${isVideoTab ? 'Video động' : 'Ảnh tĩnh'} (${totalCount})</div>
-        <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">${isVideoTab ? 'Live wallpaper mặc định & toàn bộ video nền bạn đã từng chọn.' : 'Preset tĩnh mặc định & toàn bộ ảnh nền bạn đã từng chọn.'}</div>
+        <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">Bộ giao diện mẫu — ${isVideoTab ? 'Video động' : 'Ảnh tĩnh'} (${totalCount})</div>
+        <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">${isVideoTab ? 'Hình nền động mặc định và toàn bộ video nền bạn đã tải lên.' : 'Giao diện ảnh tĩnh mặc định và toàn bộ ảnh nền bạn đã tải lên.'}</div>
         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
           ${builtInHtml}
           ${savedHtml}
@@ -4125,7 +4744,7 @@
     btn.style.cssText = 'text-align: left;';
     btn.innerHTML = `
       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
-      <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Custom theme</span>
+      <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Tùy biến giao diện</span>
     `;
 
     row.parentNode.insertBefore(btn, row.nextSibling);
@@ -4162,7 +4781,7 @@
     btn.style.cssText = 'background: linear-gradient(135deg, #e08e55 0%, #b45309 100%); border: 1px solid rgba(251, 191, 36, 0.4); box-shadow: 0 2px 10px rgba(224, 142, 85, 0.3); margin-top: 8px; margin-bottom: 8px; display: inline-flex; align-items: center; gap: 6px;';
     btn.innerHTML = `
       <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
-      <span>Open Custom Theme Studio</span>
+      <span>Mở Trình tùy biến giao diện</span>
     `;
 
     targetContainer.parentNode.insertBefore(btn, targetContainer.nextSibling);
@@ -4493,5 +5112,5 @@
   }
   tick();
 
-  return 'Antigravity Custom Theme Engine Ready!';
+  return 'Bộ máy tùy biến giao diện Antigravity đã sẵn sàng!';
 })();

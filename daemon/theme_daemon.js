@@ -24,6 +24,7 @@ const CONFIG_FILE = process.env.AGY_CONFIG_PATH || path.join(ROOT_DIR, 'theme_co
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 const PAYLOAD_PATH = path.join(DIST_DIR, 'theme_payload.js');
 const LOG_FILE = path.join(ROOT_DIR, 'daemon.log');
+const LAUNCHER_SPLASH_FILE = path.join(ROOT_DIR, 'launcher_splash.ts');
 const DEFAULT_CONFIG = {};
 
 function resolvePortFile() {
@@ -502,7 +503,10 @@ function startMediaServer() {
 }
 
 let missingPayloadLogged = false;
-function buildInjectedSource() {
+let cachedPayloadCode = '';
+let cachedPayloadMtime = 0;
+
+function getPayloadCode() {
     if (!fs.existsSync(PAYLOAD_PATH)) {
         if (!missingPayloadLogged) {
             log(`Payload not built yet (${PAYLOAD_PATH}). Run: python scripts/build_payload.py`);
@@ -511,12 +515,54 @@ function buildInjectedSource() {
         return null;
     }
     missingPayloadLogged = false;
+    try {
+        const stat = fs.statSync(PAYLOAD_PATH);
+        if (!cachedPayloadCode || stat.mtimeMs !== cachedPayloadMtime) {
+            cachedPayloadCode = fs.readFileSync(PAYLOAD_PATH, 'utf8');
+            cachedPayloadMtime = stat.mtimeMs;
+        }
+        return cachedPayloadCode;
+    } catch (_) {
+        return null;
+    }
+}
+
+function isLauncherSplashRecent() {
+    try {
+        if (!fs.existsSync(LAUNCHER_SPLASH_FILE)) return false;
+        const ts = parseInt(fs.readFileSync(LAUNCHER_SPLASH_FILE, 'utf8').trim(), 10);
+        if (!Number.isFinite(ts)) return false;
+        const age = Date.now() - ts;
+        return age >= -2000 && age < 18000;
+    } catch (_) {
+        return false;
+    }
+}
+
+function buildInstantBootCoverScript() {
+    if (isLauncherSplashRecent()) return null;
+    const cfg = readConfig();
+    if (cfg.bootIntro === false) return null;
+    return `(() => {
+        if (window.__AGY_BOOT_PLAYED__ || document.getElementById('agy-boot-overlay') || document.getElementById('agy-boot-precurtain')) return;
+        const root = document.body || document.documentElement;
+        if (!root) return;
+        const d = document.createElement('div');
+        d.id = 'agy-boot-precurtain';
+        d.style.cssText = 'position:fixed;inset:0;z-index:2147483001;background:#05070d;pointer-events:auto;';
+        root.appendChild(d);
+    })();`;
+}
+
+function buildInjectedSource() {
+    const payloadCode = getPayloadCode();
+    if (!payloadCode) return null;
 
     const cfgJson = JSON.stringify(readConfig());
     const mediaListJson = JSON.stringify(scanUserMedia());
     const mediaBase = mediaPort ? `http://127.0.0.1:${mediaPort}` : '';
-    const payloadCode = fs.readFileSync(PAYLOAD_PATH, 'utf8');
-    return `window.__AGY_MEDIA_BASE_URL__ = ${JSON.stringify(mediaBase)};\nwindow.__AGY_INITIAL_CONFIG__ = ${cfgJson};\nwindow.__AGY_USER_MEDIA__ = ${mediaListJson};\n${payloadCode}`;
+    const splashHandled = isLauncherSplashRecent();
+    return `window.__AGY_LAUNCHER_SPLASH_HANDLED__ = ${splashHandled ? 'true' : 'false'};\nwindow.__AGY_MEDIA_BASE_URL__ = ${JSON.stringify(mediaBase)};\nwindow.__AGY_INITIAL_CONFIG__ = ${cfgJson};\nwindow.__AGY_USER_MEDIA__ = ${mediaListJson};\n${payloadCode}`;
 }
 
 function getPortInfo() {
@@ -576,9 +622,28 @@ function createSession(target) {
         });
     }
 
+    let docScriptId = null;
+
+    session.updateDocScript = async (srcOverride) => {
+        const src = srcOverride || buildInjectedSource();
+        if (!src) return;
+        try {
+            if (docScriptId) {
+                const prevId = docScriptId;
+                docScriptId = null;
+                await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: prevId }).catch(() => {});
+            }
+            const res = await send('Page.addScriptToEvaluateOnNewDocument', { source: src });
+            if (res && res.identifier) {
+                docScriptId = res.identifier;
+            }
+        } catch (_) {}
+    };
+
     session.reinject = async () => {
         const src = buildInjectedSource();
         if (!src) return;
+        await session.updateDocScript(src);
         try {
             await send('Runtime.evaluate', { expression: src, awaitPromise: false });
         } catch (_) {}
@@ -604,9 +669,12 @@ function createSession(target) {
             try {
                 const payload = JSON.parse(msg.params.payload || '{}');
                 saveConfig(payload);
+                const freshSrc = buildInjectedSource();
                 for (const other of sessions.values()) {
                     if (other.id !== target.id) {
                         other.reinject();
+                    } else if (freshSrc) {
+                        other.updateDocScript(freshSrc);
                     }
                 }
             } catch (err) {
@@ -622,6 +690,10 @@ function createSession(target) {
 
     ws.addEventListener('open', async () => {
         try {
+            const cover = buildInstantBootCoverScript();
+            if (cover) {
+                send('Runtime.evaluate', { expression: cover, awaitPromise: false }).catch(() => {});
+            }
             await send('Page.enable');
             await send('Runtime.enable');
             try {
@@ -633,8 +705,8 @@ function createSession(target) {
 
             const src = buildInjectedSource();
             if (src) {
-                await send('Page.addScriptToEvaluateOnNewDocument', { source: src });
                 await send('Runtime.evaluate', { expression: src, awaitPromise: false });
+                await session.updateDocScript(src);
             }
             log(`Attached target ${target.id} (${target.url})`);
         } catch (err) {
@@ -679,7 +751,7 @@ async function scanPages() {
         if (!t || t.type !== 'page' || !t.webSocketDebuggerUrl) return false;
         const url = String(t.url || '');
         if (url.startsWith('devtools://') || url.startsWith('chrome-extension://')) return false;
-        return url.includes('127.0.0.1') || url.includes('workbench') || url.includes('launchpad');
+        return url.includes('127.0.0.1') || url.includes('workbench') || url.includes('launchpad') || url.includes('app.asar') || url.startsWith('file://');
     });
 
     const liveIds = new Set(pages.map((p) => p.id));
@@ -736,6 +808,28 @@ function shutdown(signal) {
     process.exit(0);
 }
 
+function scheduleNextScan() {
+    const intervalMs = sessions.size === 0 ? 80 : 1200;
+    setTimeout(async () => {
+        try {
+            await scanPages();
+        } catch (_) {}
+        scheduleNextScan();
+    }, intervalMs);
+}
+
+function watchPortFileDir() {
+    try {
+        const portDir = path.dirname(resolvePortFile());
+        if (!fs.existsSync(portDir)) return;
+        fs.watch(portDir, (_eventType, filename) => {
+            if (!filename || String(filename).toLowerCase().includes('devtoolsactiveport')) {
+                scanPages().catch(() => {});
+            }
+        });
+    } catch (_) {}
+}
+
 acquirePidLock();
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
@@ -747,7 +841,7 @@ const readyWait = setInterval(() => {
     if (mediaPort > 0) {
         clearInterval(readyWait);
         watchPayload();
-        scanPages();
-        setInterval(scanPages, 1500);
+        watchPortFileDir();
+        scanPages().finally(scheduleNextScan);
     }
 }, 25);

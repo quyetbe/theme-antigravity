@@ -1,6 +1,6 @@
 {
   "Gemini-chan Live": {
-    "concept": "Gemini-chan Snowy Violet MP4 • Starfield Boot & Tawa Voice",
+    "concept": "Nền động MP4 Gemini-chan tím tuyết • Khởi động Starfield & Giọng Tawa",
     "primary": "#c084fc",
     "secondary": "#f472b6",
     "glow": "rgba(192, 132, 252, 0.28)",
@@ -41,7 +41,7 @@
     "stickerRight": 0
   },
   "Furina Live": {
-    "concept": "Furina Animated MP4 • Starfield Boot & Arisu-Tawa Voice",
+    "concept": "Nền động MP4 Furina • Khởi động Starfield & Giọng Arisu-Tawa",
     "primary": "#38bdf8",
     "secondary": "#e2e8f0",
     "glow": "rgba(56, 189, 248, 0.24)",
@@ -82,7 +82,7 @@
     "stickerRight": 0
   },
   "WLOP Cosmic": {
-    "concept": "Cosmic Violin & Starlight • High-Contrast Glass",
+    "concept": "Vĩ cầm vũ trụ & ánh sao • Kính mờ tương phản cao",
     "primary": "#fbbf24",
     "secondary": "#38bdf8",
     "glow": "rgba(251, 191, 36, 0.28)",
@@ -122,7 +122,7 @@
     "stickerRight": 14
   },
   "Midnight Obsidian": {
-    "concept": "Pure CSS Gradient • Zero-Image Ultra-Light",
+    "concept": "Nền chuyển sắc CSS thuần • Không dùng ảnh, siêu nhẹ",
     "primary": "#a78bfa",
     "secondary": "#38bdf8",
     "glow": "rgba(167, 139, 250, 0.24)",
