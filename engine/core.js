@@ -3702,9 +3702,13 @@
         color: ${mainTheme.primary} !important;
       }
 
-      /* Silent hide for Settings modal while syncing quota from official Settings -> Models UI */
+      /* Silent hide for View Usage menus & Settings modal while syncing quota */
       body.agy-quota-silent-sync .settings-modal-container,
-      body.agy-quota-silent-sync div:has(> .settings-modal-container) {
+      body.agy-quota-silent-sync div:has(> .settings-modal-container),
+      body.agy-quota-silent-sync [data-base-ui-portal],
+      body.agy-quota-silent-sync [data-floating-ui-portal],
+      body.agy-quota-silent-sync [role="menu"],
+      body.agy-quota-silent-sync div:has(> [role="menu"]) {
         opacity: 0 !important;
         pointer-events: none !important;
         transition: none !important;
@@ -5319,13 +5323,16 @@
     return totalMs;
   }
 
-  function parseQuotaFromModelsText(rawText) {
+  function parseQuotaFromModelsText(rawText, fallbackTier = '') {
     if (!rawText || typeof rawText !== 'string') return null;
-    if (!/Models\s*&\s*Usage/i.test(rawText) && !/Limit\s+Remaining/i.test(rawText)) return null;
+    if (!/Models\s*&\s*Usage/i.test(rawText) && !/Limit\s+Remaining/i.test(rawText) && !/Weekly\s+limit|5h\s+limit/i.test(rawText)) {
+      return null;
+    }
 
     const now = Date.now();
     const planMatch = rawText.match(/Your\s+plan:\s*([^\r\n]+)/i);
-    const tier = planMatch ? planMatch[1].trim() : '';
+    const cachedTier = (window.__AGY_QUOTA_DATA__ && window.__AGY_QUOTA_DATA__.tier) || '';
+    const tier = (planMatch ? planMatch[1].trim() : '') || fallbackTier || cachedTier;
 
     const lines = rawText
       .split(/\r?\n/)
@@ -5338,8 +5345,8 @@
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      const isWeekly = /^Weekly\s+Limit\s+Remaining$/i.test(line);
-      const isFiveHour = /^Five\s+Hour\s+Limit\s+Remaining$/i.test(line);
+      const isWeekly = /^Weekly\s+(?:Limit\s+Remaining|limit)$/i.test(line);
+      const isFiveHour = /^(?:Five\s+Hour\s+Limit\s+Remaining|5h\s+limit)$/i.test(line);
 
       if (isWeekly || isFiveHour) {
         if (!currentGroup) {
@@ -5347,8 +5354,11 @@
             const cand = lines[j];
             if (
               !/Limit\s+Remaining/i.test(cand) &&
-              !/^\d{1,3}%$/.test(cand) &&
-              !/refresh\s+in/i.test(cand) &&
+              !/^(?:Weekly|5h)\s+limit$/i.test(cand) &&
+              !/^Usage$/i.test(cand) &&
+              !/^Refreshing/i.test(cand) &&
+              !/^\d{1,3}\s*%(?:\s*left)?$/i.test(cand) &&
+              !/(?:refresh(?:es)?|resets?)\s+in/i.test(cand) &&
               cand.length >= 3 &&
               cand.length <= 48
             ) {
@@ -5363,16 +5373,16 @@
 
         for (let k = i + 1; k <= Math.min(lines.length - 1, i + 4); k++) {
           const nextLine = lines[k];
-          if (/Limit\s+Remaining/i.test(nextLine)) break;
-          const refMatch = nextLine.match(/refresh(?:es)?\s+in\s+([^\r\n]+)/i);
+          if (/^(?:Weekly|Five\s+Hour|5h)\s+(?:Limit\s+Remaining|limit)$/i.test(nextLine)) break;
+          if (/models$/i.test(nextLine) && nextLine.length <= 48) break;
+          const refMatch = nextLine.match(/(?:refresh(?:es)?|resets?)\s+in\s+([^\r\n]+)/i);
           if (refMatch) {
             const deltaMs = parseRefreshDurationMs(refMatch[1]);
             if (deltaMs > 0) resetAtMs = now + deltaMs;
           }
-          const pctMatch = nextLine.match(/^(\d{1,3})\s*%$/);
-          if (pctMatch) {
+          const pctMatch = nextLine.match(/^(\d{1,3})\s*%(?:\s*left)?$/i);
+          if (pctMatch && remaining === null) {
             remaining = Math.max(0, Math.min(100, parseInt(pctMatch[1], 10)));
-            break;
           }
         }
 
@@ -5526,12 +5536,50 @@
     }).join('');
   }
 
+  function getModelSelectorFiberProps() {
+    const trigger = document.querySelector('[data-testid="model-selector-trigger"]');
+    if (!trigger) return null;
+    const fiberKey = Object.keys(trigger).find((k) => k.startsWith('__reactFiber'));
+    if (!fiberKey) return null;
+    let f = trigger[fiberKey];
+    for (let i = 0; i < 32 && f; i++) {
+      const p = f.memoizedProps;
+      if (p && typeof p.setIsOpen === 'function') {
+        return p;
+      }
+      f = f.return;
+    }
+    return null;
+  }
+
   function passiveScrapeModelsQuota() {
+    const modelProps = getModelSelectorFiberProps();
+    const fallbackTier = (modelProps && modelProps.userStatus && modelProps.userStatus.userTier && modelProps.userStatus.userTier.name) || '';
+
+    // 1) Passively read open View Usage submenu if currently visible
+    const openMenus = Array.from(document.querySelectorAll('[role="menu"]'));
+    for (const menu of openMenus) {
+      const txt = menu.innerText || '';
+      if (/Weekly\s+limit|5h\s+limit/i.test(txt) && !/Refreshing/i.test(txt)) {
+        const parsed = parseQuotaFromModelsText(txt, fallbackTier);
+        if (parsed) {
+          const prev = readQuotaCache();
+          const changed = !prev || prev.tier !== parsed.tier || JSON.stringify(prev.groups.map(g => [g.title, g.quotas.map(q => q.remaining)])) !== JSON.stringify(parsed.groups.map(g => [g.title, g.quotas.map(q => q.remaining)])) || (Date.now() - (prev.updatedAtMs || 0) > 15000);
+          if (changed) {
+            saveQuotaCache(parsed);
+            renderQuotaWidget();
+          }
+          return true;
+        }
+      }
+    }
+
+    // 2) Fallback passive scrape if Settings -> Models modal is open
     const modal = document.querySelector('.settings-modal-container');
     if (!modal) return false;
     const text = modal.innerText || '';
     if (!/Models\s*&\s*Usage/i.test(text) && !/Limit\s+Remaining/i.test(text)) return false;
-    const parsed = parseQuotaFromModelsText(text);
+    const parsed = parseQuotaFromModelsText(text, fallbackTier);
     if (!parsed) return false;
 
     const prev = readQuotaCache();
@@ -5543,44 +5591,97 @@
     return true;
   }
 
+  async function syncQuotaFromViewUsage() {
+    const targetProps = getModelSelectorFiberProps();
+    if (!targetProps) return false;
+    const fallbackTier = (targetProps.userStatus && targetProps.userStatus.userTier && targetProps.userStatus.userTier.name) || '';
+
+    // If user already has a menu open, read passively without closing their menu
+    if (document.querySelectorAll('[role="menu"]').length > 0) {
+      return passiveScrapeModelsQuota();
+    }
+
+    let synced = false;
+    try {
+      targetProps.setIsOpen(true);
+      let vuItem = null;
+      for (let i = 0; i < 18; i++) {
+        await new Promise((r) => setTimeout(r, 30));
+        vuItem = Array.from(document.querySelectorAll('[role="menuitem"]')).find((el) => /View\s+Usage/i.test(el.innerText || ''));
+        if (vuItem) break;
+      }
+
+      if (vuItem) {
+        const fk = Object.keys(vuItem).find((k) => k.startsWith('__reactFiber'));
+        let vf = fk ? vuItem[fk] : null;
+        let subStore = null;
+        for (let k = 0; k < 14 && vf; k++) {
+          const val = vf.memoizedProps && vf.memoizedProps.value;
+          if (val && val.store && typeof val.store.setOpen === 'function') {
+            subStore = val.store;
+            break;
+          }
+          vf = vf.return;
+        }
+
+        if (subStore) {
+          subStore.setOpen(true, { reason: 'trigger-hover' });
+        } else {
+          vuItem.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerType: 'mouse' }));
+          vuItem.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+        }
+
+        let bestParsed = null;
+        for (let i = 0; i < 32; i++) {
+          await new Promise((r) => setTimeout(r, 50));
+          const usageMenu = Array.from(document.querySelectorAll('[role="menu"]')).find((m) => /Weekly\s+limit|5h\s+limit/i.test(m.innerText || ''));
+          if (usageMenu) {
+            const text = usageMenu.innerText || '';
+            const parsed = parseQuotaFromModelsText(text, fallbackTier);
+            if (parsed) {
+              bestParsed = parsed;
+              if (!/Refreshing/i.test(text)) {
+                break;
+              }
+            }
+          }
+        }
+
+        if (bestParsed) {
+          saveQuotaCache(bestParsed);
+          renderQuotaWidget();
+          synced = true;
+        }
+      }
+    } catch (e) {
+    } finally {
+      try { targetProps.setIsOpen(false); } catch (e) {}
+      for (let i = 0; i < 14; i++) {
+        await new Promise((r) => setTimeout(r, 25));
+        if (document.querySelectorAll('[role="menu"]').length === 0) break;
+        if (i === 6) {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+        }
+      }
+    }
+    return synced;
+  }
+
   async function syncQuotaFromModelsUI(isManual = false) {
-    if (window.__AGY_QUOTA_SYNCING__) return false;
+    if (window.__AGY_QUOTA_SYNCING__ && (Date.now() - (window.__AGY_QUOTA_SYNC_STARTED_AT__ || 0) < 12000)) {
+      return false;
+    }
     if (!getState().quotaWidget) return false;
+
+    window.__AGY_QUOTA_LAST_ATTEMPT_AT__ = Date.now();
 
     const existingModal = document.querySelector('.settings-modal-container');
     if (existingModal) {
       return passiveScrapeModelsQuota();
     }
 
-    const themeBackdrop = document.getElementById('agy-custom-theme-modal-backdrop');
-    if (!isManual && themeBackdrop && themeBackdrop.style.display !== 'none') {
-      return false;
-    }
-
-    if (!isManual) {
-      const activeEl = document.activeElement;
-      const isInputFocused = activeEl && (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT' || activeEl.isContentEditable);
-      const activeText = isInputFocused ? String(activeEl.value ?? activeEl.innerText ?? '').trim() : '';
-      const recentlyTyped = (Date.now() - (window.__AGY_LAST_KEYSTROKE_AT__ || 0)) < 1500;
-      const hasOpenMenu = Array.from(document.querySelectorAll('[role="menu"], [role="listbox"]')).some((el) => {
-        const r = el.getBoundingClientRect();
-        if (r.width <= 16 || r.height <= 16) return false;
-        const cs = getComputedStyle(el);
-        return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.05;
-      });
-      if ((isInputFocused && activeText.length > 0) || recentlyTyped || hasOpenMenu) return false;
-    }
-
-    const sidebars = Array.from(document.querySelectorAll('[data-testid="sidebar-split"] > :first-child, aside, [data-sidebar="true"], .bg-sidebar'));
-    let settingsSpan = null;
-    for (const sb of sidebars) {
-      settingsSpan = Array.from(sb.querySelectorAll('span')).find((s) => s.textContent?.trim() === 'Settings');
-      if (settingsSpan) break;
-    }
-    const settingsBtn = settingsSpan ? (settingsSpan.closest('a, button, div[role="button"]') || settingsSpan.parentElement) : null;
-    if (!settingsBtn) return false;
-
     window.__AGY_QUOTA_SYNCING__ = true;
+    window.__AGY_QUOTA_SYNC_STARTED_AT__ = Date.now();
     const refreshBtn = document.querySelector('#agy-quota-sidebar-widget .agy-q-refresh-btn');
     if (refreshBtn) refreshBtn.classList.add('syncing');
 
@@ -5589,50 +5690,69 @@
 
     let synced = false;
     try {
-      settingsBtn.click();
-      let modal = null;
-      for (let i = 0; i < 24; i++) {
-        await new Promise((r) => setTimeout(r, 50));
-        modal = document.querySelector('.settings-modal-container');
-        if (modal) break;
-      }
-      if (modal) {
-        const modelsItem = Array.from(modal.querySelectorAll('button, a, div[role="button"], span')).find((el) => el.textContent?.trim() === 'Models');
-        const modelsBtn = modelsItem ? (modelsItem.closest('button, a, div[role="button"]') || modelsItem) : null;
-        if (modelsBtn) modelsBtn.click();
+      // Primary: read directly from composer Model dropdown -> View Usage (fast, zero Settings modal, zero focus steal)
+      synced = await syncQuotaFromViewUsage();
 
-        for (let i = 0; i < 30; i++) {
-          await new Promise((r) => setTimeout(r, 60));
-          let parsed = parseQuotaFromModelsText(modal.innerText || '');
-          if (parsed) {
-            // Give Settings -> Models a brief moment to settle fresh backend numbers if it just mounted
-            await new Promise((r) => setTimeout(r, 240));
-            const refreshed = parseQuotaFromModelsText(modal.innerText || '');
-            if (refreshed) parsed = refreshed;
-            saveQuotaCache(parsed);
-            renderQuotaWidget();
-            synced = true;
-            break;
-          }
+      // Fallback: Settings -> Models only if composer model selector isn't mounted on this page
+      if (!synced && !document.querySelector('[data-testid="model-selector-trigger"]')) {
+        const sidebars = Array.from(document.querySelectorAll('[data-testid="sidebar-split"] > :first-child, aside, [data-sidebar="true"], .bg-sidebar'));
+        let settingsSpan = null;
+        for (const sb of sidebars) {
+          settingsSpan = Array.from(sb.querySelectorAll('span')).find((s) => s.textContent?.trim() === 'Settings');
+          if (settingsSpan) break;
         }
-
-        const sr = modal.getBoundingClientRect();
-        const closeBtn = Array.from(modal.querySelectorAll('button')).find((b) => {
-          const aria = (b.getAttribute('aria-label') || '').toLowerCase();
-          if (aria.includes('close')) return true;
-          const r = b.getBoundingClientRect();
-          return r.width > 0 && r.height > 0 && (r.top - sr.top) < 64 && (sr.right - r.right) < 64;
-        });
-        if (closeBtn) {
-          closeBtn.click();
+        if (!settingsSpan) {
+          settingsSpan = Array.from(document.querySelectorAll('span')).find((s) => s.textContent?.trim() === 'Settings') || null;
+        }
+        const settingsBtn = settingsSpan ? (settingsSpan.closest('a, button, div[role="button"]') || settingsSpan.parentElement) : null;
+        if (settingsBtn) {
+          settingsBtn.click();
         } else {
-          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: ',', code: 'Comma', ctrlKey: true, bubbles: true, cancelable: true }));
         }
-        for (let i = 0; i < 16; i++) {
-          await new Promise((r) => setTimeout(r, 40));
-          if (!document.querySelector('.settings-modal-container')) break;
-          if (i === 7) {
+        let modal = null;
+        for (let i = 0; i < 24; i++) {
+          await new Promise((r) => setTimeout(r, 50));
+          modal = document.querySelector('.settings-modal-container');
+          if (modal) break;
+        }
+        if (modal) {
+          const modelsItem = Array.from(modal.querySelectorAll('button, a, div[role="button"], span')).find((el) => el.textContent?.trim() === 'Models');
+          const modelsBtn = modelsItem ? (modelsItem.closest('button, a, div[role="button"]') || modelsItem) : null;
+          if (modelsBtn) modelsBtn.click();
+
+          for (let i = 0; i < 30; i++) {
+            await new Promise((r) => setTimeout(r, 60));
+            let parsed = parseQuotaFromModelsText(modal.innerText || '');
+            if (parsed) {
+              await new Promise((r) => setTimeout(r, 240));
+              const refreshed = parseQuotaFromModelsText(modal.innerText || '');
+              if (refreshed) parsed = refreshed;
+              saveQuotaCache(parsed);
+              renderQuotaWidget();
+              synced = true;
+              break;
+            }
+          }
+
+          const sr = modal.getBoundingClientRect();
+          const closeBtn = Array.from(modal.querySelectorAll('button')).find((b) => {
+            const aria = (b.getAttribute('aria-label') || '').toLowerCase();
+            if (aria.includes('close')) return true;
+            const r = b.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && (r.top - sr.top) < 64 && (sr.right - r.right) < 64;
+          });
+          if (closeBtn) {
+            closeBtn.click();
+          } else {
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+          }
+          for (let i = 0; i < 16; i++) {
+            await new Promise((r) => setTimeout(r, 40));
+            if (!document.querySelector('.settings-modal-container')) break;
+            if (i === 7) {
+              document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+            }
           }
         }
       }
@@ -5641,7 +5761,7 @@
       document.body && document.body.classList.remove('agy-quota-silent-sync');
       if (refreshBtn) refreshBtn.classList.remove('syncing');
       window.__AGY_QUOTA_SYNCING__ = false;
-      if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') {
+      if (prevFocus && prevFocus.isConnected && document.activeElement !== prevFocus && typeof prevFocus.focus === 'function') {
         try { prevFocus.focus({ preventScroll: true }); } catch (e) {}
       }
     }
@@ -5734,7 +5854,7 @@
           <span class="agy-q-tier" style="display:none;"></span>
         </div>
         <div class="agy-q-actions">
-          <button type="button" class="agy-q-icon-btn agy-q-refresh-btn" title="Đồng bộ ngay từ Settings → Models" aria-label="Đồng bộ Quota">
+          <button type="button" class="agy-q-icon-btn agy-q-refresh-btn" title="Đồng bộ ngay từ View Usage" aria-label="Đồng bộ Quota">
             <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
           </button>
           <button type="button" class="agy-q-icon-btn agy-q-toggle-btn" title="Thu gọn / Mở rộng" aria-label="Thu gọn Quota">
@@ -5770,15 +5890,18 @@
     renderQuotaWidget();
     positionQuotaWidget();
 
-    // Auto-sync right after mount if cache is missing or older than 60s
+    // Initial sync right after mount, then strictly periodic every 30s
     const cached = readQuotaCache();
-    if (!window.__AGY_QUOTA_INITIAL_SYNCED__ && (!cached || Date.now() - (cached.updatedAtMs || 0) > 60 * 1000)) {
+    if (!window.__AGY_QUOTA_LAST_ATTEMPT_AT__ && cached && cached.updatedAtMs) {
+      window.__AGY_QUOTA_LAST_ATTEMPT_AT__ = cached.updatedAtMs;
+    }
+    if (!window.__AGY_QUOTA_INITIAL_SYNCED__) {
       window.__AGY_QUOTA_INITIAL_SYNCED__ = true;
-      setTimeout(() => {
-        if (!document.hidden && !document.querySelector('.settings-modal-container')) {
+      if (!cached || Date.now() - (cached.updatedAtMs || 0) >= 30 * 1000) {
+        setTimeout(() => {
           syncQuotaFromModelsUI(false);
-        }
-      }, 1200);
+        }, 1200);
+      }
     }
   }
   window.__ANTIGRAVITY_SYNC_QUOTA__ = (isManual = true) => syncQuotaFromModelsUI(Boolean(isManual));
@@ -6021,34 +6144,11 @@
   }
   window.__ANTIGRAVITY_TEST_TASK_VOICE__ = () => playRandomTaskVoice(true);
 
-  function schedulePostPromptQuotaSync(attempt = 0) {
-    if (!getState().quotaWidget) return;
-    if (window.__AGY_POST_PROMPT_QUOTA_TIMER__) {
-      clearTimeout(window.__AGY_POST_PROMPT_QUOTA_TIMER__);
-      window.__AGY_POST_PROMPT_QUOTA_TIMER__ = null;
-    }
-    const delayMs = attempt === 0 ? 1400 : 2000;
-    window.__AGY_POST_PROMPT_QUOTA_TIMER__ = setTimeout(async () => {
-      window.__AGY_POST_PROMPT_QUOTA_TIMER__ = null;
-      if (!getState().quotaWidget) return;
-      if (document.hidden) {
-        window.__AGY_QUOTA_PENDING_SYNC__ = true;
-        return;
-      }
-      window.__AGY_QUOTA_PENDING_SYNC__ = false;
-      const ok = await syncQuotaFromModelsUI(false);
-      if (!ok && attempt < 3) {
-        schedulePostPromptQuotaSync(attempt + 1);
-      }
-    }, delayMs);
-  }
-
   function syncTaskCompletionVoice() {
     if (location.href !== taskVoiceState.lastUrl) {
       taskVoiceState.lastUrl = location.href;
       taskVoiceState.urlChangedAt = Date.now();
       taskVoiceState.wasRunning = false;
-      taskVoiceState.lastResponseCount = document.querySelectorAll('[data-testid="agent-response"]').length;
       if (window.__AGY_TASK_COMPLETE_TIMER__) {
         clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
         window.__AGY_TASK_COMPLETE_TIMER__ = null;
@@ -6066,17 +6166,8 @@
       taskVoiceState.wasRunning = true;
       return;
     }
-    const respCount = shell.querySelectorAll('[data-testid="agent-response"]').length;
-    if (typeof taskVoiceState.lastResponseCount !== 'number') {
-      taskVoiceState.lastResponseCount = respCount;
-    }
-    const responseIncreased = respCount > taskVoiceState.lastResponseCount;
-    if (responseIncreased) {
-      taskVoiceState.lastResponseCount = respCount;
-    }
-    if (!taskVoiceState.wasRunning && !responseIncreased) return;
+    if (!taskVoiceState.wasRunning) return;
     if (window.__AGY_TASK_COMPLETE_TIMER__) return;
-    const triggerFromRun = taskVoiceState.wasRunning;
     window.__AGY_TASK_COMPLETE_TIMER__ = setTimeout(() => {
       window.__AGY_TASK_COMPLETE_TIMER__ = null;
       const curShell = findActiveShell();
@@ -6084,17 +6175,12 @@
         return;
       }
       taskVoiceState.wasRunning = false;
-      taskVoiceState.lastResponseCount = curShell.querySelectorAll('[data-testid="agent-response"]').length;
       const now = Date.now();
       if (location.href !== taskVoiceState.lastUrl) return;
       if (now - taskVoiceState.urlChangedAt < 1200) return;
       if (now - taskVoiceState.userCancelledAt < 1800) return;
       if (!curShell.querySelector('[data-testid="agent-response"]')) return;
-      if (triggerFromRun) {
-        playRandomTaskVoice(false);
-      }
-      // Always refresh quota automatically after every completed prompt
-      schedulePostPromptQuotaSync(0);
+      playRandomTaskVoice(false);
     }, 450);
   }
 
@@ -6168,10 +6254,6 @@
     if (v && st.wpEnabled && st.wpMode === 'video' && v.getAttribute('data-src') && v.paused) {
       v.play().catch(() => {});
     }
-    if (window.__AGY_QUOTA_PENDING_SYNC__ && st.quotaWidget) {
-      window.__AGY_QUOTA_PENDING_SYNC__ = false;
-      schedulePostPromptQuotaSync(0);
-    }
   }, { signal: window.__AGY_SCROLL_AC__.signal });
   document.addEventListener('visibilitychange', () => {
     const v = document.getElementById('agy-live-bg-video');
@@ -6182,10 +6264,6 @@
       syncTitleBarOverlay();
       if (v && st.wpEnabled && st.wpMode === 'video' && v.getAttribute('data-src')) {
         v.play().catch(() => {});
-      }
-      if (window.__AGY_QUOTA_PENDING_SYNC__ && st.quotaWidget) {
-        window.__AGY_QUOTA_PENDING_SYNC__ = false;
-        schedulePostPromptQuotaSync(0);
       }
     }
   }, { signal: window.__AGY_SCROLL_AC__.signal });
@@ -6220,15 +6298,14 @@
   }
   window.addEventListener('resize', () => positionQuotaWidget(), { passive: true, signal: window.__AGY_SCROLL_AC__.signal });
   window.__AGY_QUOTA_TIMER__ = setInterval(() => {
-    if (document.hidden || !getState().quotaWidget) return;
+    if (!getState().quotaWidget) return;
     renderQuotaWidget();
     positionQuotaWidget();
-    const cached = readQuotaCache();
-    const ageMs = cached ? (Date.now() - (cached.updatedAtMs || 0)) : Infinity;
-    if (ageMs >= 90 * 1000) {
+    const lastAttempt = window.__AGY_QUOTA_LAST_ATTEMPT_AT__ || 0;
+    if (Date.now() - lastAttempt >= 30 * 1000) {
       syncQuotaFromModelsUI(false);
     }
-  }, 15000);
+  }, 5000);
   tick();
 
   return 'Bộ máy tùy biến giao diện Antigravity đã sẵn sàng!';
