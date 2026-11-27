@@ -3791,6 +3791,49 @@
         background: ${sidebarHoverBg};
         color: ${mainTheme.primary};
       }
+      #agy-quota-sidebar-widget .agy-q-refresh-btn {
+        position: relative;
+        width: 24px;
+        height: 24px;
+        border-radius: 9999px;
+        overflow: hidden;
+        isolation: isolate;
+        color: ${isLight ? '#0284c7' : '#38bdf8'};
+      }
+      #agy-quota-sidebar-widget .agy-q-refresh-btn:hover {
+        color: ${isLight ? '#7c3aed' : '#f472b6'};
+      }
+      #agy-quota-sidebar-widget .agy-q-refresh-btn::before {
+        content: "";
+        position: absolute;
+        inset: -6px;
+        background: conic-gradient(#ff3b8d, #fbbf24, #34d399, #38bdf8, #a855f7, #ff3b8d);
+        z-index: 0;
+        pointer-events: none;
+      }
+      #agy-quota-sidebar-widget .agy-q-refresh-btn:hover::before {
+        animation: agyQuotaSpin 2.2s linear infinite;
+      }
+      #agy-quota-sidebar-widget .agy-q-refresh-btn::after {
+        content: "";
+        position: absolute;
+        inset: 1.5px;
+        border-radius: 9999px;
+        background: ${isLight ? 'rgba(248, 250, 252, 0.94)' : 'rgba(11, 15, 26, 0.94)'};
+        z-index: 0;
+        pointer-events: none;
+        transition: background-color 0.15s ease;
+      }
+      #agy-quota-sidebar-widget .agy-q-refresh-btn:hover::after {
+        background: ${isLight ? 'rgba(226, 232, 240, 0.96)' : 'rgba(22, 30, 48, 0.96)'};
+      }
+      #agy-quota-sidebar-widget .agy-q-refresh-btn svg {
+        position: relative;
+        z-index: 1;
+      }
+      #agy-quota-sidebar-widget .agy-q-refresh-btn.syncing::before {
+        animation: agyQuotaSpin 0.9s linear infinite;
+      }
       #agy-quota-sidebar-widget .agy-q-refresh-btn.syncing svg {
         animation: agyQuotaSpin 0.8s linear infinite;
       }
