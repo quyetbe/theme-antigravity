@@ -5559,9 +5559,16 @@
 
     if (!isManual) {
       const activeEl = document.activeElement;
-      const isTyping = activeEl && (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT' || activeEl.isContentEditable);
-      const hasOpenMenu = Boolean(document.querySelector('[role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]'));
-      if (isTyping || hasOpenMenu) return false;
+      const isInputFocused = activeEl && (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT' || activeEl.isContentEditable);
+      const activeText = isInputFocused ? String(activeEl.value ?? activeEl.innerText ?? '').trim() : '';
+      const recentlyTyped = (Date.now() - (window.__AGY_LAST_KEYSTROKE_AT__ || 0)) < 1500;
+      const hasOpenMenu = Array.from(document.querySelectorAll('[role="menu"], [role="listbox"]')).some((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width <= 16 || r.height <= 16) return false;
+        const cs = getComputedStyle(el);
+        return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.05;
+      });
+      if ((isInputFocused && activeText.length > 0) || recentlyTyped || hasOpenMenu) return false;
     }
 
     const sidebars = Array.from(document.querySelectorAll('[data-testid="sidebar-split"] > :first-child, aside, [data-sidebar="true"], .bg-sidebar'));
@@ -5596,8 +5603,12 @@
 
         for (let i = 0; i < 30; i++) {
           await new Promise((r) => setTimeout(r, 60));
-          const parsed = parseQuotaFromModelsText(modal.innerText || '');
+          let parsed = parseQuotaFromModelsText(modal.innerText || '');
           if (parsed) {
+            // Give Settings -> Models a brief moment to settle fresh backend numbers if it just mounted
+            await new Promise((r) => setTimeout(r, 240));
+            const refreshed = parseQuotaFromModelsText(modal.innerText || '');
+            if (refreshed) parsed = refreshed;
             saveQuotaCache(parsed);
             renderQuotaWidget();
             synced = true;
@@ -5617,7 +5628,13 @@
         } else {
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
         }
-        await new Promise((r) => setTimeout(r, 90));
+        for (let i = 0; i < 16; i++) {
+          await new Promise((r) => setTimeout(r, 40));
+          if (!document.querySelector('.settings-modal-container')) break;
+          if (i === 7) {
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+          }
+        }
       }
     } catch (e) {
     } finally {
@@ -5764,7 +5781,7 @@
       }, 1200);
     }
   }
-  window.__ANTIGRAVITY_SYNC_QUOTA__ = () => syncQuotaFromModelsUI(true);
+  window.__ANTIGRAVITY_SYNC_QUOTA__ = (isManual = true) => syncQuotaFromModelsUI(Boolean(isManual));
 
   function injectSettingsModalButton() {
     const modal = document.querySelector('.settings-modal-container');
@@ -6004,11 +6021,34 @@
   }
   window.__ANTIGRAVITY_TEST_TASK_VOICE__ = () => playRandomTaskVoice(true);
 
+  function schedulePostPromptQuotaSync(attempt = 0) {
+    if (!getState().quotaWidget) return;
+    if (window.__AGY_POST_PROMPT_QUOTA_TIMER__) {
+      clearTimeout(window.__AGY_POST_PROMPT_QUOTA_TIMER__);
+      window.__AGY_POST_PROMPT_QUOTA_TIMER__ = null;
+    }
+    const delayMs = attempt === 0 ? 1400 : 2000;
+    window.__AGY_POST_PROMPT_QUOTA_TIMER__ = setTimeout(async () => {
+      window.__AGY_POST_PROMPT_QUOTA_TIMER__ = null;
+      if (!getState().quotaWidget) return;
+      if (document.hidden) {
+        window.__AGY_QUOTA_PENDING_SYNC__ = true;
+        return;
+      }
+      window.__AGY_QUOTA_PENDING_SYNC__ = false;
+      const ok = await syncQuotaFromModelsUI(false);
+      if (!ok && attempt < 3) {
+        schedulePostPromptQuotaSync(attempt + 1);
+      }
+    }, delayMs);
+  }
+
   function syncTaskCompletionVoice() {
     if (location.href !== taskVoiceState.lastUrl) {
       taskVoiceState.lastUrl = location.href;
       taskVoiceState.urlChangedAt = Date.now();
       taskVoiceState.wasRunning = false;
+      taskVoiceState.lastResponseCount = document.querySelectorAll('[data-testid="agent-response"]').length;
       if (window.__AGY_TASK_COMPLETE_TIMER__) {
         clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
         window.__AGY_TASK_COMPLETE_TIMER__ = null;
@@ -6026,7 +6066,17 @@
       taskVoiceState.wasRunning = true;
       return;
     }
-    if (!taskVoiceState.wasRunning || window.__AGY_TASK_COMPLETE_TIMER__) return;
+    const respCount = shell.querySelectorAll('[data-testid="agent-response"]').length;
+    if (typeof taskVoiceState.lastResponseCount !== 'number') {
+      taskVoiceState.lastResponseCount = respCount;
+    }
+    const responseIncreased = respCount > taskVoiceState.lastResponseCount;
+    if (responseIncreased) {
+      taskVoiceState.lastResponseCount = respCount;
+    }
+    if (!taskVoiceState.wasRunning && !responseIncreased) return;
+    if (window.__AGY_TASK_COMPLETE_TIMER__) return;
+    const triggerFromRun = taskVoiceState.wasRunning;
     window.__AGY_TASK_COMPLETE_TIMER__ = setTimeout(() => {
       window.__AGY_TASK_COMPLETE_TIMER__ = null;
       const curShell = findActiveShell();
@@ -6034,20 +6084,17 @@
         return;
       }
       taskVoiceState.wasRunning = false;
+      taskVoiceState.lastResponseCount = curShell.querySelectorAll('[data-testid="agent-response"]').length;
       const now = Date.now();
       if (location.href !== taskVoiceState.lastUrl) return;
       if (now - taskVoiceState.urlChangedAt < 1200) return;
       if (now - taskVoiceState.userCancelledAt < 1800) return;
       if (!curShell.querySelector('[data-testid="agent-response"]')) return;
-      playRandomTaskVoice(false);
-      // Silently refresh quota from Settings -> Models shortly after a completed agent turn
-      if (getState().quotaWidget && !document.hidden) {
-        setTimeout(() => {
-          const activeEl = document.activeElement;
-          const isTyping = activeEl && (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT' || activeEl.isContentEditable);
-          if (!isTyping) syncQuotaFromModelsUI(false);
-        }, 1200);
+      if (triggerFromRun) {
+        playRandomTaskVoice(false);
       }
+      // Always refresh quota automatically after every completed prompt
+      schedulePostPromptQuotaSync(0);
     }, 450);
   }
 
@@ -6103,7 +6150,12 @@
       taskVoiceState.userCancelledAt = Date.now();
     }
   }, { capture: true, signal: window.__AGY_SCROLL_AC__.signal });
+  if (window.__AGY_POST_PROMPT_QUOTA_TIMER__) {
+    clearTimeout(window.__AGY_POST_PROMPT_QUOTA_TIMER__);
+    window.__AGY_POST_PROMPT_QUOTA_TIMER__ = null;
+  }
   document.addEventListener('keydown', (e) => {
+    window.__AGY_LAST_KEYSTROKE_AT__ = Date.now();
     if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'd') {
       taskVoiceState.userCancelledAt = Date.now();
     }
@@ -6116,6 +6168,10 @@
     if (v && st.wpEnabled && st.wpMode === 'video' && v.getAttribute('data-src') && v.paused) {
       v.play().catch(() => {});
     }
+    if (window.__AGY_QUOTA_PENDING_SYNC__ && st.quotaWidget) {
+      window.__AGY_QUOTA_PENDING_SYNC__ = false;
+      schedulePostPromptQuotaSync(0);
+    }
   }, { signal: window.__AGY_SCROLL_AC__.signal });
   document.addEventListener('visibilitychange', () => {
     const v = document.getElementById('agy-live-bg-video');
@@ -6126,6 +6182,10 @@
       syncTitleBarOverlay();
       if (v && st.wpEnabled && st.wpMode === 'video' && v.getAttribute('data-src')) {
         v.play().catch(() => {});
+      }
+      if (window.__AGY_QUOTA_PENDING_SYNC__ && st.quotaWidget) {
+        window.__AGY_QUOTA_PENDING_SYNC__ = false;
+        schedulePostPromptQuotaSync(0);
       }
     }
   }, { signal: window.__AGY_SCROLL_AC__.signal });
