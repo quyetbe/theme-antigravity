@@ -361,9 +361,6 @@ function startMediaServer() {
                     if (Array.isArray(cfg.savedVideos)) {
                         patch.savedVideos = cfg.savedVideos.filter((it) => !deletedSet.has(normalizeUserMediaFileName(it && it.url)));
                     }
-                    if (Array.isArray(cfg.taskVoices)) {
-                        patch.taskVoices = cfg.taskVoices.filter((it) => !deletedSet.has(normalizeUserMediaFileName(it && it.url)));
-                    }
                     if (Object.keys(patch).length > 0) {
                         saveConfig(patch);
                     }
