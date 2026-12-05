@@ -2875,7 +2875,7 @@
       [class*="--shell-canvas"],
       .agy-shell div.absolute.bottom-0.pointer-events-none,
       .agy-shell [class*="z-50"] .pointer-events-none.right-full,
-      .agy-shell .bg-background:not(.settings-modal-container):not(.settings-modal-container *):not(#agy-custom-theme-modal-backdrop *) {
+      .agy-shell .bg-background:not(.settings-modal-container):not(.settings-modal-container *):not(#agy-custom-theme-modal-backdrop *):not(.sticky):not(.surface-opaque):not([data-browser-occluder="true"]) {
         background: transparent !important;
         background-color: transparent !important;
         background-image: none !important;
@@ -3270,6 +3270,173 @@
       }
     ` : '';
 
+    const surfaceCardBg = mainTheme.aiCardBg || (isLight ? 'rgba(255, 255, 255, 0.84)' : `rgba(${overlayRgb}, 0.78)`);
+    const surfaceCardHoverBg = isLight ? 'rgba(255, 255, 255, 0.94)' : `rgba(${overlayRgb}, 0.90)`;
+    const surfaceCardBorder = mainTheme.aiCardBorder || (isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.16)');
+    const surfaceStickyBg = isLight ? 'rgba(248, 250, 252, 0.90)' : `rgba(${overlayRgb}, 0.82)`;
+    const surfaceMutedInk = mainTheme.uiMutedColor || (isLight ? '#334155' : 'rgba(226, 232, 240, 0.92)');
+    const surfaceLinkInk = isLight ? '#1d4ed8' : '#7dd3fc';
+    const pluginPagesCss = st.wpEnabled ? `
+      /* Crisp reading cards & text contrast for Plugins, Customizations, Automations (zero live backdrop-filter) */
+      .agy-shell [data-main-content-body="true"] .sticky.bg-background {
+        background: ${surfaceStickyBg} !important;
+        backdrop-filter: none !important;
+        border-bottom: 1px solid ${surfaceCardBorder} !important;
+      }
+      .agy-shell [data-main-content-body="true"] .agy-card,
+      .agy-shell [data-testid="sidecars-view"] [data-testid="remote-automation-oauth-consent-callout"],
+      .agy-shell [data-testid="sidecars-view"] [data-testid="remote-automation-chat-card"],
+      .agy-shell [data-testid="sidecars-view"] [data-testid="sidecar-list-empty"],
+      .agy-shell [data-testid="sidecars-view"] .border.rounded-xl,
+      .agy-shell [data-testid="sidecars-view"] .border.rounded-lg,
+      .agy-shell [data-testid="plugin-detail"] .max-w-4xl > div {
+        background: ${surfaceCardBg} !important;
+        backdrop-filter: none !important;
+        border: 1px solid ${surfaceCardBorder} !important;
+        border-radius: 14px !important;
+        color: ${uiInk} !important;
+        box-shadow: ${isLight ? '0 4px 14px rgba(15, 23, 42, 0.08)' : '0 4px 16px rgba(0, 0, 0, 0.34)'} !important;
+      }
+      .agy-shell [data-testid="plugin-detail"] .max-w-4xl > div {
+        padding: 20px 24px !important;
+      }
+      .agy-shell [data-testid="plugin-detail"] .agy-card {
+        background: ${isLight ? 'rgba(255, 255, 255, 0.68)' : 'rgba(255, 255, 255, 0.04)'} !important;
+        box-shadow: none !important;
+      }
+      .agy-shell [data-testid="sidecars-view"] [data-testid="sidecar-list-empty"] {
+        padding: 36px 24px !important;
+      }
+      .agy-shell [data-main-content-body="true"] [data-testid="customization-card"]:hover {
+        background: ${surfaceCardHoverBg} !important;
+        border-color: ${mainTheme.borderColor || surfaceCardBorder} !important;
+      }
+      .agy-shell [data-main-content-body="true"] [data-testid="plugins-tabs"] {
+        background: ${pillBg} !important;
+        border-color: ${pillBorder} !important;
+      }
+      .agy-shell [data-main-content-body="true"] [data-testid="plugins-tabs"] .agy-pill:not(.active) {
+        background: transparent !important;
+        color: ${surfaceMutedInk} !important;
+      }
+      .agy-shell [data-main-content-body="true"] [data-testid="plugins-tabs"] .agy-pill.active,
+      .agy-shell [data-main-content-body="true"] [data-testid="plugins-tabs"] .agy-pill:hover {
+        background: ${pillHoverBg} !important;
+        color: ${pillText} !important;
+      }
+      .agy-shell [data-main-content-body="true"] .agy-field {
+        background: ${pillBg} !important;
+        border-color: ${pillBorder} !important;
+        color: ${uiInk} !important;
+      }
+      .agy-shell [data-main-content-body="true"] .agy-field input,
+      .agy-shell [data-main-content-body="true"] .agy-field textarea {
+        color: ${uiInk} !important;
+      }
+      .agy-shell [data-main-content-body="true"] .agy-field input::placeholder,
+      .agy-shell [data-main-content-body="true"] .agy-field textarea::placeholder {
+        color: ${surfaceMutedInk} !important;
+        opacity: 0.78 !important;
+      }
+      .agy-shell :is([data-testid="sidecars-view"], [data-testid="customizations-marketplace"], [data-testid="plugin-detail"]) .agy-button:not(.bg-primary):not(.agy-button-icon):not(.agy-button-custom),
+      .agy-shell [data-main-content-body="true"] [data-testid="plugins-create-with-prompt"] {
+        background: ${pillBg} !important;
+        color: ${pillText} !important;
+        border: 1px solid ${pillBorder} !important;
+        box-shadow: ${isLight ? '0 2px 6px rgba(15, 23, 42, 0.08)' : '0 2px 8px rgba(0, 0, 0, 0.28)'} !important;
+      }
+      .agy-shell :is([data-testid="sidecars-view"], [data-testid="customizations-marketplace"], [data-testid="plugin-detail"]) .agy-button:not(.bg-primary):not(.agy-button-icon):not(.agy-button-custom):hover,
+      .agy-shell [data-main-content-body="true"] [data-testid="plugins-create-with-prompt"]:hover {
+        background: ${pillHoverBg} !important;
+      }
+      .agy-shell :is([data-testid="sidecars-view"], [data-testid="customizations-marketplace"], [data-testid="plugin-detail"]) .text-foreground,
+      .agy-shell [data-main-content-body="true"] .agy-card :is(.text-foreground, h1, h2, h3, h4, strong, a),
+      .agy-shell [data-main-content-body="true"] .sticky.bg-background :is(h1, h2, h3, .text-foreground),
+      .agy-shell [data-main-content-body="true"] .sticky.bg-background + .max-w-4xl :is(h1, h2, h3, h4, .text-foreground) {
+        color: ${uiInk} !important;
+      }
+      .agy-shell :is([data-testid="sidecars-view"], [data-testid="customizations-marketplace"], [data-testid="plugin-detail"]) :is(.text-muted-foreground, .text-secondary-foreground),
+      .agy-shell [data-main-content-body="true"] .agy-card :is(.text-muted-foreground, .text-secondary-foreground),
+      .agy-shell [data-main-content-body="true"] .sticky.bg-background + .max-w-4xl :is(.text-muted-foreground, .text-secondary-foreground),
+      .agy-shell [data-main-content-body="true"] [data-testid="third-party-tools-disclaimer"] {
+        color: ${surfaceMutedInk} !important;
+      }
+      .agy-shell :is([data-testid="sidecars-view"], [data-testid="customizations-marketplace"], [data-testid="plugin-detail"]) .text-link,
+      .agy-shell [data-main-content-body="true"] .agy-card .text-link {
+        color: ${surfaceLinkInk} !important;
+      }
+      .agy-shell [data-main-content-body="true"] [data-testid="third-party-tools-disclaimer"] {
+        background: ${surfaceCardBg} !important;
+        border: 1px solid ${surfaceCardBorder} !important;
+        border-radius: 12px !important;
+        padding: 12px 16px !important;
+      }
+      .agy-shell [data-testid="plugin-detail"] [data-testid="plugin-detail-added-badge"] {
+        background: ${pillBg} !important;
+        border: 1px solid ${pillBorder} !important;
+        color: ${uiInk} !important;
+      }
+      .agy-shell [data-testid="plugin-detail"] .bg-amber-500\\/10 {
+        background: ${isLight ? 'rgba(245, 158, 11, 0.14)' : 'rgba(120, 53, 15, 0.58)'} !important;
+        border-color: rgba(245, 158, 11, 0.45) !important;
+        color: ${uiInk} !important;
+      }
+      .agy-shell [data-testid="sidecars-view"] :is(h1, h2, h3),
+      .agy-shell [data-main-content-body="true"] .sticky.bg-background :is(h1, h2, h3),
+      .agy-shell [data-main-content-body="true"] .sticky.bg-background + .max-w-4xl :is(h1, h2, h3) {
+        color: ${uiInk} !important;
+        text-shadow: ${isLight ? 'none' : '0 2px 10px rgba(0, 0, 0, 0.92), 0 0 18px rgba(0, 0, 0, 0.72)'} !important;
+      }
+      /* Readable agent Working / shimmer / status rows & loose conversation toolbars */
+      .agy-shell .animate-shimmer-text,
+      .agy-shell .animate-shimmer-text.text-muted-foreground,
+      .agy-shell .animate-shimmer-text .shimmer-text-content {
+        color: ${uiInk} !important;
+        text-shadow: ${isLight ? 'none' : '0 1px 6px rgba(0, 0, 0, 0.88)'} !important;
+      }
+      .agy-shell .animate-shimmer-text > .shimmer-text-mask {
+        mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.84) 0%, rgba(0, 0, 0, 0.84) 26.25%, rgba(0, 0, 0, 0.94) 32.25%, rgb(0, 0, 0) 37.5%, rgba(0, 0, 0, 0.94) 42.75%, rgba(0, 0, 0, 0.84) 48.75%, rgba(0, 0, 0, 0.84) 100%) !important;
+        -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.84) 0%, rgba(0, 0, 0, 0.84) 26.25%, rgba(0, 0, 0, 0.94) 32.25%, rgb(0, 0, 0) 37.5%, rgba(0, 0, 0, 0.94) 42.75%, rgba(0, 0, 0, 0.84) 48.75%, rgba(0, 0, 0, 0.84) 100%) !important;
+      }
+      .agy-shell [data-testid="agent-loading"],
+      .agy-shell [data-testid="idle-status-text"],
+      .agy-shell [data-testid="ephemeral-tool-status"],
+      .agy-shell [data-testid="live-status-row"] > div {
+        background: ${surfaceCardBg} !important;
+        border: 1px solid ${surfaceCardBorder} !important;
+        border-radius: 12px !important;
+        padding: 4px 12px !important;
+        width: fit-content !important;
+        max-width: 100% !important;
+        color: ${uiInk} !important;
+        box-shadow: ${isLight ? '0 2px 8px rgba(15, 23, 42, 0.08)' : '0 2px 10px rgba(0, 0, 0, 0.34)'} !important;
+        backdrop-filter: none !important;
+      }
+      .agy-shell [data-testid="agent-response"] [data-testid="ephemeral-tool-status"] {
+        background: transparent !important;
+        border: none !important;
+        border-radius: 8px !important;
+        padding: 4px 8px !important;
+        width: 100% !important;
+        box-shadow: none !important;
+      }
+      .agy-shell [data-testid="live-status-row"] .animate-pulse {
+        background: ${uiInk} !important;
+      }
+      .agy-shell [data-testid="cascade-system-message-toolbar"],
+      .agy-shell [data-testid="cascade-system-message-toolbar"] .text-muted-foreground {
+        color: ${uiInk} !important;
+        text-shadow: ${isLight ? 'none' : '0 1px 6px rgba(0, 0, 0, 0.92)'} !important;
+      }
+      .agy-shell [data-testid="agent-response"] :is(.text-muted-foreground, [data-testid="tool-group-elapsed"]) {
+        color: ${surfaceMutedInk} !important;
+      }
+      .agy-shell [data-testid="agent-response"] [data-testid="agent-status-done"] {
+        opacity: 0.88 !important;
+        color: ${surfaceMutedInk} !important;
+      }
+    ` : '';
+
     const headerCss = mainTheme.headerBg ? `
       /* Frosted top titlebar & seamless L-shaped unified glass (zero live backdrop-filter) */
       ${useUnifiedGlass ? `
@@ -3342,14 +3509,14 @@
     const sidebarOuterCss = useUnifiedGlass ? `
       .agy-shell aside,
       .agy-shell [data-sidebar="true"],
-      .agy-shell .bg-sidebar {
+      .agy-shell .bg-sidebar:not(.surface-opaque):not([data-browser-occluder="true"]) {
         background: transparent !important;
         backdrop-filter: none !important;
       }
     ` : `
       .agy-shell aside,
       .agy-shell [data-sidebar="true"],
-      .agy-shell .bg-sidebar {
+      .agy-shell .bg-sidebar:not(.surface-opaque):not([data-browser-occluder="true"]) {
         background: ${sidebarBg} !important;
         backdrop-filter: none !important;
       }
@@ -3360,12 +3527,32 @@
 
       /* Translucent themed sidebar (unified via ::before when unifiedGlass is active) */
       ${sidebarOuterCss}
-      .agy-shell .bg-sidebar .bg-sidebar,
-      .agy-shell [data-sidebar="true"] .bg-sidebar,
+      .agy-shell .bg-sidebar .bg-sidebar:not(.surface-opaque):not([data-browser-occluder="true"]),
+      .agy-shell [data-sidebar="true"] .bg-sidebar:not(.surface-opaque):not([data-browser-occluder="true"]),
       .agy-shell .bg-sidebar [class*="group/headerbtn"],
       .agy-shell .bg-sidebar [class*="group/section-header"] {
         background: transparent !important;
         backdrop-filter: none !important;
+      }
+      /* Top menu bar dropdowns & in-shell opaque popups */
+      .agy-shell .surface-opaque,
+      .agy-shell [data-testid="title-menu-bar"] [data-browser-occluder="true"] {
+        background: ${isLight ? 'rgba(255, 255, 255, 0.96)' : (mainTheme.modalBg || 'rgba(18, 20, 28, 0.96)')} !important;
+        color: ${uiInk} !important;
+        border: 1px solid ${surfaceCardBorder} !important;
+        border-radius: 10px !important;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48) !important;
+        backdrop-filter: none !important;
+      }
+      .agy-shell [data-testid="title-menu-bar-option"] {
+        color: ${uiInk} !important;
+      }
+      .agy-shell [data-testid="title-menu-bar-option"]:hover {
+        background: ${pillHoverBg} !important;
+      }
+      .agy-shell [data-testid="title-menu-bar-item"] {
+        color: ${uiInk} !important;
+        text-shadow: ${uiShadow};
       }
       /* Preserve virtual list positioning; hide sticky headers only while scrolled */
       .agy-shell .bg-sidebar .agy-scrolled > .w-full.relative > .bg-sidebar[style*="position: sticky"] {
@@ -3380,6 +3567,7 @@
       ${sidebarEnhanceCss}
       ${aiCardCss}
       ${sidePanelCss}
+      ${pluginPagesCss}
       ${avatarCss}
       ${headerCss}
 
@@ -3551,13 +3739,15 @@
 
       /* Silent hide for View Usage menus & Settings modal while syncing quota */
       body.agy-quota-silent-sync .settings-modal-container,
-      body.agy-quota-silent-sync div:has(> .settings-modal-container),
       body.agy-quota-silent-sync [data-base-ui-portal],
       body.agy-quota-silent-sync [data-floating-ui-portal],
-      body.agy-quota-silent-sync [role="menu"],
-      body.agy-quota-silent-sync div:has(> [role="menu"]) {
+      body.agy-quota-silent-sync [role="menu"] {
         opacity: 0 !important;
         pointer-events: none !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        box-shadow: none !important;
+        animation: none !important;
         transition: none !important;
       }
 
@@ -5337,6 +5527,93 @@
     return false;
   }
 
+  function getQuotaReduxStore() {
+    if (window.__AGY_QUOTA_STORE__ && typeof window.__AGY_QUOTA_STORE__.getState === 'function') {
+      return window.__AGY_QUOTA_STORE__;
+    }
+    const trigger = document.querySelector('[data-testid="model-selector-trigger"]');
+    if (!trigger) return null;
+    const fk = Object.keys(trigger).find((k) => k.startsWith('__reactFiber'));
+    if (!fk) return null;
+    let cur = trigger[fk];
+    for (let i = 0; i < 400 && cur; i++) {
+      const val = cur.memoizedProps && cur.memoizedProps.value;
+      if (val && val.store && typeof val.store.getState === 'function' && typeof val.store.dispatch === 'function') {
+        window.__AGY_QUOTA_STORE__ = val.store;
+        return val.store;
+      }
+      cur = cur.return;
+    }
+    return null;
+  }
+
+  function parseQuotaFromReduxState(st, fallbackTier = '') {
+    const qEntry = st && st.modelQuotaApi && st.modelQuotaApi.queries && st.modelQuotaApi.queries.all;
+    const rawGroups = qEntry && qEntry.data && qEntry.data.groups;
+    if (!Array.isArray(rawGroups) || rawGroups.length === 0) return null;
+    const tier = (st.userStatus && st.userStatus.userTier && st.userStatus.userTier.name) || fallbackTier || (window.__AGY_QUOTA_DATA__ && window.__AGY_QUOTA_DATA__.tier) || '';
+    const groups = [];
+    for (let i = 0; i < rawGroups.length; i++) {
+      const g = rawGroups[i];
+      const buckets = Array.isArray(g && g.buckets) ? g.buckets : [];
+      if (buckets.length === 0) continue;
+      const quotas = [];
+      for (let j = 0; j < buckets.length; j++) {
+        const b = buckets[j];
+        if (!b || b.disabled) continue;
+        const winKey = b.window === '5h' ? '5h' : b.window === 'weekly' ? 'weekly' : '';
+        if (!winKey) continue;
+        const frac = b.remaining && b.remaining.case === 'remainingFraction' ? Number(b.remaining.value) : NaN;
+        if (!Number.isFinite(frac)) continue;
+        const remaining = Math.max(0, Math.min(100, Math.round(frac * 100)));
+        const secs = b.resetTime && b.resetTime.seconds ? Number(b.resetTime.seconds) : 0;
+        const resetAtMs = secs > 0 ? secs * 1000 : 0;
+        quotas.push({
+          window: winKey,
+          label: winKey === '5h' ? '5h' : 'Weekly',
+          remaining,
+          resetAtMs
+        });
+      }
+      if (quotas.length > 0) {
+        quotas.sort((a, b) => (a.window === '5h' ? -1 : b.window === '5h' ? 1 : 0));
+        groups.push({ title: g.displayName || 'Models', quotas });
+      }
+    }
+    if (groups.length === 0) return null;
+    return {
+      ok: true,
+      updatedAtMs: Date.now(),
+      tier,
+      groups
+    };
+  }
+
+  async function syncQuotaViaReduxThunk() {
+    const store = getQuotaReduxStore();
+    const thunk = window.__AGY_QUOTA_THUNK__;
+    if (!store || typeof thunk !== 'function') return false;
+    const prevEntry = store.getState()?.modelQuotaApi?.queries?.all;
+    const tsBefore = prevEntry ? (prevEntry.fulfilledTimeStamp || 0) : 0;
+    try {
+      await store.dispatch(thunk);
+    } catch (e) {
+      return false;
+    }
+    const nextState = store.getState();
+    const nextEntry = nextState?.modelQuotaApi?.queries?.all;
+    const tsAfter = nextEntry ? (nextEntry.fulfilledTimeStamp || 0) : 0;
+    const parsed = parseQuotaFromReduxState(nextState);
+    if (!parsed) return false;
+    // Update when timestamp advanced OR cache is missing/older than 6s (built-in thunk dedupes <5s calls)
+    if (tsAfter > tsBefore || Date.now() - tsBefore < 6000) {
+      saveQuotaCache(parsed);
+      renderQuotaWidget();
+      return true;
+    }
+    return false;
+  }
+
   async function syncQuotaFromViewUsage() {
     const targetProps = getModelSelectorFiberProps();
     if (!targetProps) return false;
@@ -5363,13 +5640,35 @@
     };
     Element.prototype.scrollIntoView = function () {};
 
+    // Pause MutationObserver during the one-time menu mount to avoid mid-mount reflow ticks
+    const mo = window.__AGY_MODAL_OBSERVER__;
+    if (mo) {
+      try { mo.disconnect(); } catch (e) {}
+    }
+
+    // Intercept Redux dispatch during View Usage mount once so future refreshes require ZERO menu mounting
+    const store = getQuotaReduxStore();
+    const origDispatch = store ? store.dispatch : null;
+    if (store && origDispatch && typeof window.__AGY_QUOTA_THUNK__ !== 'function') {
+      store.dispatch = function (act) {
+        if (typeof window.__AGY_QUOTA_THUNK__ !== 'function' && typeof act === 'function') {
+          try {
+            if (act.toString().includes('getModelQuota')) {
+              window.__AGY_QUOTA_THUNK__ = act;
+            }
+          } catch (e) {}
+        }
+        return origDispatch.apply(this, arguments);
+      };
+    }
+
     let synced = false;
     try {
       targetProps.setIsOpen(true);
       let vuItem = null;
       for (let i = 0; i < 18; i++) {
         await new Promise((r) => setTimeout(r, 30));
-        vuItem = Array.from(document.querySelectorAll('[role="menuitem"]')).find((el) => /View\s+Usage/i.test(el.innerText || ''));
+        vuItem = document.querySelector('[data-testid="model-selector-view-usage"]') || Array.from(document.querySelectorAll('[role="menuitem"]')).find((el) => /View\s+Usage/i.test(el.textContent || ''));
         if (vuItem) break;
       }
 
@@ -5395,14 +5694,30 @@
 
         let bestParsed = null;
         for (let i = 0; i < 32; i++) {
-          await new Promise((r) => setTimeout(r, 50));
-          const usageMenu = Array.from(document.querySelectorAll('[role="menu"]')).find((m) => /Weekly\s+limit|5h\s+limit/i.test(m.innerText || ''));
-          if (usageMenu) {
-            const text = usageMenu.innerText || '';
-            const parsed = parseQuotaFromModelsText(text, fallbackTier);
-            if (parsed) {
-              bestParsed = parsed;
-              if (!/Refreshing/i.test(text)) {
+          await new Promise((r) => setTimeout(r, 45));
+          const panel = document.querySelector('[data-testid="model-quota-panel"]');
+          if (panel) {
+            const refreshing = panel.querySelector('[data-testid="model-quota-refreshing"]');
+            const storeParsed = store ? parseQuotaFromReduxState(store.getState(), fallbackTier) : null;
+            if (storeParsed) {
+              bestParsed = storeParsed;
+              if (!refreshing) break;
+            } else {
+              const text = panel.textContent || '';
+              if (!refreshing && /Weekly\s+limit|5h\s+limit/i.test(text)) {
+                const parsed = parseQuotaFromModelsText(panel.innerText || '', fallbackTier);
+                if (parsed) {
+                  bestParsed = parsed;
+                  break;
+                }
+              }
+            }
+          } else {
+            const usageMenu = Array.from(document.querySelectorAll('[role="menu"]')).find((m) => /Weekly\s+limit|5h\s+limit/i.test(m.textContent || ''));
+            if (usageMenu && !/Refreshing/i.test(usageMenu.textContent || '')) {
+              const parsed = parseQuotaFromModelsText(usageMenu.innerText || '', fallbackTier);
+              if (parsed) {
+                bestParsed = parsed;
                 break;
               }
             }
@@ -5417,6 +5732,9 @@
       }
     } catch (e) {
     } finally {
+      if (store && origDispatch) {
+        store.dispatch = origDispatch;
+      }
       try { targetProps.setIsOpen(false); } catch (e) {}
       for (let i = 0; i < 14; i++) {
         await new Promise((r) => setTimeout(r, 25));
@@ -5431,6 +5749,19 @@
         const [el, prevTop] = scrollSnapshot[i];
         if (el.isConnected && Math.abs(el.scrollTop - prevTop) > 2) {
           el.scrollTop = prevTop;
+        }
+      }
+      if (mo) {
+        const observeRoot = document.body || document.documentElement;
+        if (observeRoot) {
+          try {
+            mo.observe(observeRoot, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ['data-has-browser-hole', 'data-browser-hole']
+            });
+          } catch (e) {}
         }
       }
     }
@@ -5449,7 +5780,28 @@
       return passiveScrapeModelsQuota();
     }
 
-    // Never interrupt active typing/IME composition or scroll gesture; defer briefly by 1.8s instead
+    // Fast path: if Redux quota thunk is already captured, sync with ZERO menu mount (~10ms, zero stutter)
+    if (typeof window.__AGY_QUOTA_THUNK__ === 'function' && getQuotaReduxStore()) {
+      window.__AGY_QUOTA_SYNCING__ = true;
+      window.__AGY_QUOTA_SYNC_STARTED_AT__ = Date.now();
+      const refreshBtn = document.querySelector('#agy-quota-sidebar-widget .agy-q-refresh-btn');
+      if (refreshBtn) refreshBtn.classList.add('syncing');
+      let fastOk = false;
+      try {
+        fastOk = await syncQuotaViaReduxThunk();
+      } catch (e) {
+        fastOk = false;
+      } finally {
+        if (refreshBtn) refreshBtn.classList.remove('syncing');
+        window.__AGY_QUOTA_SYNCING__ = false;
+      }
+      if (fastOk) {
+        window.__AGY_QUOTA_LAST_ATTEMPT_AT__ = Date.now();
+        return true;
+      }
+    }
+
+    // Only defer for active typing/scrolling when we have to fall back to mounting the UI menu
     if (!isManual) {
       const now = Date.now();
       const typingActive = Boolean(window.__AGY_IS_COMPOSING__) || (now - (window.__AGY_LAST_KEYSTROKE_AT__ || 0) < 1800);
@@ -5481,7 +5833,7 @@
 
     let synced = false;
     try {
-      // Primary: read directly from composer Model dropdown -> View Usage (fast, zero Settings modal, zero focus steal)
+      // Primary one-time bootstrap: read from View Usage and capture the official Redux thunk
       synced = await syncQuotaFromViewUsage();
 
       // Fallback: Settings -> Models only if composer model selector isn't mounted on this page
